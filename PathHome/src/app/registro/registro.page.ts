@@ -49,7 +49,8 @@ export class RegistroPage {
     this.pantalla = 'confirmacion';
   }
 
-  enviarSolicitud(): void {
+  enviarSolicitud(mensaje: string): void {
+    this.confirmacionMensaje = mensaje;
     this.pantalla = 'pendiente';
   }
 }

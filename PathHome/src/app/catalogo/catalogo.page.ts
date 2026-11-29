@@ -102,6 +102,14 @@ export class CatalogPage implements OnDestroy {
     void this.router.navigateByUrl('/dashboard', { state: { familyDashboardSection: section } });
   }
 
+  returnToDashboard(): void {
+    if (this.isInstitutionView) {
+      void this.router.navigateByUrl('/institucion');
+      return;
+    }
+    void this.router.navigateByUrl('/dashboard', { state: { familyDashboardSection: 'inicio' } });
+  }
+
   ngOnDestroy(): void {
     if (this.institutionChildrenChannel) void this.institutionChildrenChannel.unsubscribe();
     if (this.familyCatalogRefreshTimer) clearInterval(this.familyCatalogRefreshTimer);

@@ -179,7 +179,7 @@ export class LoginPage {
     }
 
     if (code === 'email_not_confirmed') {
-      return 'Confirma el correo electrónico de la cuenta antes de iniciar sesión.';
+      return 'Confirma el correo electrónico antes de iniciar sesión. Si el administrador ya aprobó tu documento, esa aprobación queda guardada; podrás acceder cuando confirmes el correo.';
     }
 
     return error instanceof Error ? error.message : 'No se pudo iniciar sesión. Inténtalo de nuevo.';

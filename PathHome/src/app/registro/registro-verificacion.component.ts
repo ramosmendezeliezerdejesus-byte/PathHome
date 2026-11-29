@@ -13,7 +13,7 @@ import { SupabaseService } from '../core/supabase/supabase.service';
 export class RegistroVerificacionComponent {
   @Input({ required: true }) tipo: AccountType = 'institucion';
   @Output() volver = new EventEmitter<void>();
-  @Output() enviado = new EventEmitter<void>();
+  @Output() enviado = new EventEmitter<string>();
   validado = false;
   nombre = '';
   correo = '';
@@ -26,6 +26,7 @@ export class RegistroVerificacionComponent {
   procesando = false;
   aviso = '';
   private usuarioId: string | null = null;
+  private submissionToken: string | null = null;
 
   constructor(
     private readonly supabase: SupabaseService,
@@ -108,6 +109,7 @@ export class RegistroVerificacionComponent {
 
           this.usuarioId = currentUser.id;
         } else {
+          this.submissionToken = crypto.randomUUID();
           const { data, error } = await this.supabase.client.auth.signUp({
             email: this.correo.trim(),
             password: this.contrasena,
@@ -117,18 +119,22 @@ export class RegistroVerificacionComponent {
                 full_name: this.nombre.trim(),
                 national_id: this.cedula.trim(),
                 phone: '',
+                verification_submission_token: this.submissionToken,
               },
+              emailRedirectTo: `${window.location.origin}/login`,
             },
           });
 
           if (error) throw error;
 
           if (!data.session || !data.user) {
-            this.aviso = 'La cuenta se creó, pero falta confirmar el correo. Confírmalo e inicia sesión; luego vuelve a este formulario para subir el documento y enviar la solicitud. Todavía no se envió el archivo.';
-            return;
+            if (!data.user || !this.submissionToken) {
+              throw new Error('No se pudo completar el registro. Verifica el correo o intenta iniciar sesión.');
+            }
+            this.usuarioId = data.user.id;
+          } else {
+            this.usuarioId = data.user.id;
           }
-
-          this.usuarioId = data.user.id;
         }
       }
 
@@ -137,20 +143,48 @@ export class RegistroVerificacionComponent {
         throw new Error('No se pudo identificar la cuenta. Inicia sesión e inténtalo otra vez.');
       }
 
-      await this.supabase.submitVerification({
-        userId,
-        accountType,
-        verificationCode: this.codigo,
-        file: this.archivo!,
-      });
+      if (this.submissionToken) {
+        const formData = new FormData();
+        formData.set('userId', userId);
+        formData.set('accountType', accountType);
+        formData.set('verificationCode', this.codigo);
+        formData.set('submissionToken', this.submissionToken);
+        formData.set('file', this.archivo!);
+        const { error } = await this.supabase.client.functions.invoke('submit-verification', { body: formData });
+        if (error) throw error;
+        this.aviso = 'Enviamos la confirmación del correo y tu documento al administrador. La revisión puede avanzar mientras confirmas tu correo; para acceder necesitarás tener ambas cosas aprobadas.';
+        this.submissionToken = null;
+      } else {
+        await this.supabase.submitVerification({
+          userId,
+          accountType,
+          verificationCode: this.codigo,
+          file: this.archivo!,
+        });
+      }
 
-      this.enviado.emit();
+      this.enviado.emit(this.aviso || 'Tu documento se envió al administrador. Confirma tu correo y espera la aprobación para acceder.');
     } catch (error) {
-      this.aviso = error instanceof Error ? error.message : 'No se pudo enviar la solicitud.';
+      this.aviso = await this.mensajeErrorSolicitud(error);
       this.changeDetector.markForCheck();
     } finally {
       this.procesando = false;
       this.changeDetector.markForCheck();
     }
+  }
+
+  private async mensajeErrorSolicitud(error: unknown): Promise<string> {
+    if (error && typeof error === 'object' && 'context' in error) {
+      const context = error.context;
+      if (context instanceof Response) {
+        try {
+          const body = await context.clone().json() as { error?: unknown };
+          if (typeof body.error === 'string') return body.error;
+        } catch {
+          // Use the original client message if the response is not JSON.
+        }
+      }
+    }
+    return error instanceof Error ? error.message : 'No se pudo enviar la solicitud.';
   }
 }

@@ -5,7 +5,7 @@
     } @else if (pantalla === 'familia') {
       <app-registro-familia (volver)="volverATipos()" (completado)="completarFamilia($event)" />
     } @else if (pantalla === 'institucion' || pantalla === 'profesional') {
-      <app-registro-verificacion [tipo]="tipo!" (volver)="volverATipos()" (enviado)="enviarSolicitud()" />
+      <app-registro-verificacion [tipo]="tipo!" (volver)="volverATipos()" (enviado)="enviarSolicitud($event)" />
     } @else if (pantalla === 'confirmacion' || pantalla === 'pendiente') {
       <app-estado-registro [pendiente]="pantalla === 'pendiente'" [mensaje]="confirmacionMensaje" (nuevoRegistro)="volverATipos()" />
     }

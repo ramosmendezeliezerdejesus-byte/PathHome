@@ -2,7 +2,7 @@
   @if (pendiente) {
     <div class="status-mark pending-mark" aria-hidden="true">…</div>
     <h1>Solicitud lista</h1>
-    <p>Estado: pendiente de aprobación.</p>
+    <p>El documento ya fue enviado al administrador. La confirmación del correo y la aprobación del documento son requisitos independientes.</p>
     <p>{{ mensaje || 'El administrador revisará tu información antes de darte acceso.' }}</p>
   } @else {
     <div class="status-mark success-mark" aria-hidden="true">✓</div>

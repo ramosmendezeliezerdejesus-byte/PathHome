@@ -417,7 +417,7 @@ export class SupabaseService {
     };
   }
 
-  async uploadMyFamilyProfilePhoto(file: File): Promise<{ path: string; signedUrl: string }> {
+  async uploadMyProfilePhoto(file: File): Promise<{ path: string; signedUrl: string }> {
     const { data, error: userError } = await this.client.auth.getUser();
     if (userError) throw userError;
     const user = data.user;
@@ -444,10 +444,18 @@ export class SupabaseService {
     return { path, signedUrl: signed.signedUrl };
   }
 
-  async getMyFamilyProfilePhotoUrl(path: string): Promise<string> {
+  async getMyProfilePhotoUrl(path: string): Promise<string> {
     const { data, error } = await this.client.storage.from('profile-photos').createSignedUrl(path, 60 * 60);
     if (error) throw error;
     return data.signedUrl;
+  }
+
+  async uploadMyFamilyProfilePhoto(file: File): Promise<{ path: string; signedUrl: string }> {
+    return this.uploadMyProfilePhoto(file);
+  }
+
+  async getMyFamilyProfilePhotoUrl(path: string): Promise<string> {
+    return this.getMyProfilePhotoUrl(path);
   }
 
   async getMyFamilyHomeAddress(): Promise<string | null> {

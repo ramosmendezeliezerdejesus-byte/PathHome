@@ -5,23 +5,7 @@ import { IonContent } from '@ionic/angular';
 import { ChildInterestCase, FamilyNotification, FamilyPsychReport, PsychologistFamilyCase, SupabaseService } from '../core/supabase/supabase.service';
 import { AppointmentSchedulerComponent, AppointmentSchedulerDraft, AppointmentSchedulerFamilyOption } from '../shared/appointment-scheduler/appointment-scheduler.component';
 
-type PsychologistSection = 'inicio' | 'expedientes' | 'evaluaciones' | 'citas' | 'informes' | 'notificaciones' | 'perfil' | 'casos';
-type RecordStatus = 'Pendiente' | 'En progreso' | 'Completada';
-
-interface ChildInfo {
-  name: string; age: string; sex: string; height: string; favoriteColor: string;
-  music: string; hobbies: string; favoriteFoods: string; personality: string;
-  familyWish: string; privateNotes: string;
-}
-
-interface PsychologistCase {
-  id: string; name: string; status: string; tone: string; childInfo?: ChildInfo; documents: string;
-}
-
-interface Evaluation {
-  id: number; caseId: string; caseName: string; title: string; status: RecordStatus;
-  updated: string; observations: string; results: string; recommendations: string;
-}
+type PsychologistSection = 'inicio' | 'expedientes' | 'citas' | 'informes' | 'notificaciones' | 'perfil' | 'casos';
 
 interface CalendarDay { key: string; day: number; inMonth: boolean; }
 
@@ -51,10 +35,6 @@ interface NotificationItem {
     './psychologist.case-workspace.scss',
     './psychologist.institution-report.scss',
     './psychologist.completed-cases.scss',
-    './psychologist.evaluations.scss',
-    './psychologist.evaluation-table.scss',
-    './psychologist.evaluation-form.scss',
-    './psychologist.evaluation-responsive.scss',
     './psychologist.reports.scss',
     './psychologist.notifications.scss',
   ],
@@ -65,16 +45,12 @@ export class PsychologistPage implements OnDestroy {
   activeSection: PsychologistSection = 'inicio';
   mobileMenuOpen = false;
   notificationsEnabled = true;
-  nextEvaluationId = 3;
   appointmentFeedback = '';
   familyAssignmentFeedback = '';
   familyAssignmentError = '';
-  evaluationFeedback = '';
   reportFeedback = '';
   profileFeedback = '';
   profilePhotoUrl = '';
-  caseSearch = '';
-  selectedCase: PsychologistCase | null = null;
   selectedPsychologistFamily: PsychologistFamilyCase | null = null;
   approvedFamilies: PsychologistFamilyCase[] = [];
   psychologistAppointments: import('../core/supabase/supabase.service').FamilyAppointment[] = [];
@@ -94,12 +70,14 @@ export class PsychologistPage implements OnDestroy {
   familyAppointmentDraft = { familyId: '', date: '', time: '', location: '', note: '' };
   calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   selectedCalendarDate = this.toDateKey(new Date());
-  selectedEvaluationId: number | null = null;
-  activeCaseFilter = 'Todos';
-  activeEvaluationFilter = 'Todas';
   activeNotificationFilter = 'Todas';
   notificationError = '';
   notificationsLoading = false;
+  profileSaving = false;
+  professionalSaving = false;
+  profilePhotoSaving = false;
+  profilePhotoPath = '';
+  profileFeedbackIsError = false;
   private authSubscription: { unsubscribe: () => void } | null = null;
   private workflowNotificationChannel: { unsubscribe: () => Promise<unknown> } | null = null;
   private workspaceLoadPromise: Promise<void> | null = null;
@@ -109,33 +87,13 @@ export class PsychologistPage implements OnDestroy {
     { id: 'inicio', label: 'Inicio' },
     { id: 'expedientes', label: 'Expedientes' },
     { id: 'casos', label: 'Casos de vinculación' },
-    { id: 'evaluaciones', label: 'Evaluaciones' },
     { id: 'citas', label: 'Citas' },
     { id: 'informes', label: 'Informes' },
     { id: 'notificaciones', label: 'Notificaciones' },
     { id: 'perfil', label: 'Perfil' },
   ];
 
-  readonly cases: PsychologistCase[] = [
-    {
-      id: '2025-0147', name: 'Expediente 2025-0147', status: 'Evaluación psicológica pendiente', tone: 'lilac', documents: '',
-      childInfo: {
-        name: 'No especificado', age: 'No especificada', sex: 'No especificado', height: 'No especificada', favoriteColor: 'No especificado', music: 'No especificada',
-        hobbies: 'Baile · Dibujo', favoriteFoods: 'Pizza · Frutas', personality: 'Alegre, creativa y empática',
-        familyWish: 'Quiero una familia que me quiera, me escuche y con la que pueda seguir soñando.', privateNotes: '',
-      },
-    },
-    { id: '2025-0136', name: 'Expediente 2025-0136', status: 'Evaluación registrada', tone: 'mint', documents: '' },
-  ];
-
-  readonly caseFilters = ['Todos', 'Pendientes', 'Registrados'];
-  readonly evaluationFilters = ['Todas', 'Pendiente', 'En progreso', 'Completada'];
   readonly notificationFilters = ['Todas', 'Citas', 'Expedientes', 'Evaluaciones', 'Sistema'];
-
-  readonly evaluations: Evaluation[] = [
-    { id: 1, caseId: '2025-0147', caseName: 'Expediente 2025-0147', title: 'Evaluación psicológica', status: 'Pendiente', updated: 'Pendiente de revisión · Demo', observations: '', results: '', recommendations: '' },
-    { id: 2, caseId: '2025-0136', caseName: 'Expediente 2025-0136', title: 'Evaluación psicológica', status: 'Completada', updated: 'Registro demostrativo existente', observations: '', results: '', recommendations: '' },
-  ];
 
 
   readonly recentActivity = [
@@ -144,8 +102,6 @@ export class PsychologistPage implements OnDestroy {
   ];
 
   notifications: NotificationItem[] = [];
-
-  readonly evaluationDraft = { caseId: '2025-0147', status: 'En progreso' as RecordStatus, observations: '', results: '', recommendations: '' };
 
   profile = {
     name: 'Usuario', email: '', phone: '', specialty: 'Psicóloga especializada',
@@ -672,8 +628,16 @@ export class PsychologistPage implements OnDestroy {
 
   private async loadProfile(): Promise<void> {
     try {
-      const { data } = await this.supabase.client.auth.getUser();
-      this.applyUser(data.user);
+      const { data, error } = await this.supabase.client.auth.getUser();
+      if (error) throw error;
+      const user = data.user;
+      this.applyUser(user);
+      if (!user) return;
+      const { data: profile, error: profileError } = await this.supabase.client.from('profiles')
+        .select('avatar_path').eq('id', user.id).maybeSingle();
+      if (profileError) throw profileError;
+      this.profilePhotoPath = typeof profile?.avatar_path === 'string' ? profile.avatar_path : '';
+      this.profilePhotoUrl = this.profilePhotoPath ? await this.supabase.getMyProfilePhotoUrl(this.profilePhotoPath) : '';
     } catch { /* El listener de sesión volverá a cargar el perfil cuando esté disponible. */ }
     finally { this.changeDetector.detectChanges(); }
   }
@@ -687,45 +651,17 @@ export class PsychologistPage implements OnDestroy {
       : user.email?.split('@')[0]?.replace(/[._-]+/g, ' ') ?? 'Usuario';
     this.profile.email = user.email ?? '';
     if (typeof metadata['phone'] === 'string') this.profile.phone = metadata['phone'];
-  }
-
-  get filteredCases(): PsychologistCase[] {
-    const query = this.caseSearch.trim().toLocaleLowerCase('es');
-    return this.cases.filter((item) => {
-      const matchesQuery = `${item.id} ${item.name} ${item.status}`.toLocaleLowerCase('es').includes(query);
-      const matchesFilter = this.activeCaseFilter === 'Todos'
-        || (this.activeCaseFilter === 'Pendientes' && item.status.toLowerCase().includes('pendiente'))
-        || (this.activeCaseFilter === 'Registrados' && item.status.toLowerCase().includes('registrada'));
-      return matchesQuery && matchesFilter;
-    });
-  }
-
-  get filteredEvaluations(): Evaluation[] {
-    return this.evaluations.filter((item) => this.activeEvaluationFilter === 'Todas' || item.status === this.activeEvaluationFilter);
+    if (typeof metadata['specialty'] === 'string') this.profile.specialty = metadata['specialty'];
+    if (typeof metadata['education'] === 'string') this.profile.education = metadata['education'];
+    if (typeof metadata['credentials'] === 'string') this.profile.credentials = metadata['credentials'];
+    if (typeof metadata['institution'] === 'string') this.profile.institution = metadata['institution'];
   }
 
   get filteredNotifications(): NotificationItem[] {
     return this.notifications.filter((item) => this.activeNotificationFilter === 'Todas' || item.category === this.activeNotificationFilter);
   }
 
-  get selectedCaseEvaluations(): Evaluation[] {
-    return this.selectedCase ? this.evaluations.filter((item) => item.caseId === this.selectedCase?.id) : [];
-  }
-
-  get selectedEvaluation(): Evaluation | null {
-    return this.selectedCaseEvaluations.find((item) => item.id === this.selectedEvaluationId) ?? this.selectedCaseEvaluations[0] ?? null;
-  }
-
   get unreadCount(): number { return this.notifications.filter((item) => !item.read).length; }
-  get pendingEvaluations(): number { return this.evaluations.filter((item) => item.status === 'Pendiente').length; }
-
-  evaluationCount(status: RecordStatus): number { return this.evaluations.filter((item) => item.status === status).length; }
-  caseName(id: string): string { return this.cases.find((item) => item.id === id)?.name ?? 'Expediente de demostración'; }
-  statusClass(status: string): string {
-    if (status === 'Pendiente') return 'status-pill status-pending';
-    if (status === 'En progreso') return 'status-pill status-progress';
-    return 'status-pill status-done';
-  }
 
   showSection(section: PsychologistSection): void {
     this.activeSection = section;
@@ -735,46 +671,13 @@ export class PsychologistPage implements OnDestroy {
     if (section === 'notificaciones') void this.loadNotifications();
     if (section === 'informes') { void this.loadPsychologistReports(); void this.loadPsychologistAppointments(); }
     if (section !== 'expedientes') this.selectedPsychologistFamily = null;
-    this.selectedCase = null;
     this.appointmentFeedback = '';
-    this.evaluationFeedback = '';
     this.reportFeedback = '';
     this.profileFeedback = '';
   }
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen = !this.mobileMenuOpen;
-  }
-
-  openCase(item: PsychologistCase): void {
-    this.showSection('expedientes');
-    this.selectedCase = item;
-    this.selectedEvaluationId = this.evaluations.find((evaluation) => evaluation.caseId === item.id)?.id ?? null;
-  }
-  closeCase(): void { this.selectedCase = null; this.selectedEvaluationId = null; }
-
-  focusEvaluationForm(caseId: string): void {
-    this.evaluationDraft.caseId = caseId;
-    document.getElementById('evaluation-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
-  saveEvaluation(): void {
-    if (!this.evaluationDraft.observations.trim() && !this.evaluationDraft.results.trim() && !this.evaluationDraft.recommendations.trim()) {
-      this.evaluationFeedback = 'Agrega una observación, resultado o recomendación para guardar la demostración.';
-      return;
-    }
-    const caseItem = this.cases.find((item) => item.id === this.evaluationDraft.caseId);
-    if (!caseItem) return;
-    this.evaluations.unshift({
-      id: this.nextEvaluationId++, caseId: caseItem.id, caseName: caseItem.name,
-      title: 'Evaluación psicológica', status: this.evaluationDraft.status, updated: 'Actualizado en esta sesión · Demo',
-      observations: this.evaluationDraft.observations, results: this.evaluationDraft.results,
-      recommendations: this.evaluationDraft.recommendations,
-    });
-    this.evaluationFeedback = 'Evaluación guardada solo en esta vista demostrativa.';
-    this.evaluationDraft.observations = '';
-    this.evaluationDraft.results = '';
-    this.evaluationDraft.recommendations = '';
   }
 
   async toggleNotification(id: string): Promise<void> {
@@ -823,28 +726,99 @@ export class PsychologistPage implements OnDestroy {
     try { await this.supabase.markAllMyFamilyNotificationsRead(); }
     catch { await this.loadNotifications(); this.notificationError = 'No se pudieron marcar las notificaciones como leídas.'; }
   }
-  changeProfilePhoto(event: Event): void {
+  async changeProfilePhoto(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      this.profileFeedback = 'Selecciona un archivo de imagen para la foto de perfil.';
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      this.profileFeedback = 'La foto debe ser JPG, PNG o WebP.';
+      this.profileFeedbackIsError = true;
       input.value = '';
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      this.profilePhotoUrl = String(reader.result || '');
-      this.profileFeedback = 'Foto actualizada en esta vista de demostración; no se ha enviado ni guardado.';
-    };
-    reader.onerror = () => { this.profileFeedback = 'No se pudo abrir la imagen seleccionada.'; };
-    reader.readAsDataURL(file);
+    if (file.size > 5 * 1024 * 1024) {
+      this.profileFeedback = 'La foto no puede superar los 5 MB.';
+      this.profileFeedbackIsError = true;
+      input.value = '';
+      return;
+    }
+    this.profilePhotoSaving = true;
+    this.profileFeedback = '';
+    this.profileFeedbackIsError = false;
+    try {
+      const photo = await this.supabase.uploadMyProfilePhoto(file);
+      this.profilePhotoPath = photo.path;
+      this.profilePhotoUrl = photo.signedUrl;
+      this.profileFeedback = 'Foto de perfil actualizada y guardada.';
+    } catch (error) {
+      this.profileFeedback = error instanceof Error ? error.message : 'No se pudo guardar la foto de perfil.';
+      this.profileFeedbackIsError = true;
+    } finally {
+      this.profilePhotoSaving = false;
+      input.value = '';
+      this.changeDetector.detectChanges();
+    }
   }
-  async saveProfile(): Promise<void> {
-    const { error } = await this.supabase.client.auth.updateUser({
-      data: { full_name: this.profile.name.trim(), phone: this.profile.phone.trim() },
-    });
-    this.profileFeedback = error ? 'No se pudo guardar la información.' : 'Información personal guardada.';
+
+  async savePersonalProfile(): Promise<void> {
+    const fullName = this.profile.name.trim();
+    const email = this.profile.email.trim();
+    if (!fullName || !email) { this.profileFeedback = 'Completa tu nombre y correo electrónico.'; this.profileFeedbackIsError = true; return; }
+    this.profileSaving = true;
+    this.profileFeedback = '';
+    this.profileFeedbackIsError = false;
+    try {
+      const { data: auth, error: authError } = await this.supabase.client.auth.getUser();
+      if (authError) throw authError;
+      if (!auth.user) throw new Error('Inicia sesión nuevamente para guardar el perfil.');
+      const emailChanged = auth.user.email?.toLowerCase() !== email.toLowerCase();
+      const { data, error } = await this.supabase.client.auth.updateUser({
+        ...(emailChanged ? { email } : {}),
+        data: { ...auth.user.user_metadata, full_name: fullName, phone: this.profile.phone.trim() },
+      });
+      if (error) throw error;
+      const { error: profileError } = await this.supabase.client.from('profiles')
+        .update({ full_name: fullName, phone: this.profile.phone.trim() }).eq('id', auth.user.id);
+      if (profileError) throw profileError;
+      this.applyUser(data.user ?? auth.user);
+      this.profileFeedback = emailChanged
+        ? 'Información guardada. Revisa tu correo para confirmar el cambio de dirección.'
+        : 'Información personal guardada.';
+    } catch (error) {
+      this.profileFeedback = error instanceof Error ? error.message : 'No se pudo guardar la información personal.';
+      this.profileFeedbackIsError = true;
+    } finally {
+      this.profileSaving = false;
+      this.changeDetector.detectChanges();
+    }
+  }
+
+  async saveProfessionalProfile(): Promise<void> {
+    this.professionalSaving = true;
+    this.profileFeedback = '';
+    this.profileFeedbackIsError = false;
+    try {
+      const { data, error: authError } = await this.supabase.client.auth.getUser();
+      if (authError) throw authError;
+      if (!data.user) throw new Error('Inicia sesión nuevamente para guardar el perfil.');
+      const { error } = await this.supabase.client.auth.updateUser({
+        data: {
+          ...data.user.user_metadata,
+          specialty: this.profile.specialty.trim(),
+          education: this.profile.education.trim(),
+          credentials: this.profile.credentials.trim(),
+          institution: this.profile.institution.trim(),
+        },
+      });
+      if (error) throw error;
+      this.profileFeedback = 'Información profesional guardada.';
+    } catch (error) {
+      this.profileFeedback = error instanceof Error ? error.message : 'No se pudo guardar la información profesional.';
+      this.profileFeedbackIsError = true;
+    } finally {
+      this.professionalSaving = false;
+      this.changeDetector.detectChanges();
+    }
   }
   async signOut(): Promise<void> {
     this.mobileMenuOpen = false;

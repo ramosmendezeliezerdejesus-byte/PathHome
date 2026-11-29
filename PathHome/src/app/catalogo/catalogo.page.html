@@ -13,6 +13,7 @@
     <main class="catalog-shell" aria-labelledby="catalog-title">
       <header class="catalog-header">
         <div class="catalog-heading">
+          <button type="button" class="catalog-return" (click)="returnToDashboard()"><ion-icon name="arrow-back-outline" aria-hidden="true"></ion-icon> Volver al panel</button>
           <p class="catalog-eyebrow">PATHHOME · {{ isInstitutionView ? 'PANEL INSTITUCIONAL' : 'FAMILIA SOLICITANTE' }}</p>
           <h1 id="catalog-title">{{ isInstitutionView ? 'Catálogo institucional' : 'Catálogo de propuestas' }}</h1>
           <p>{{ isInstitutionView ? 'Perfiles que tu institución ha registrado.' : 'Conoce las propuestas de vinculación autorizadas para tu familia.' }}</p>
