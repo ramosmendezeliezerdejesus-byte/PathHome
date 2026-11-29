@@ -156,6 +156,11 @@
                 }
               </article>
             }
+            <button class="card document-row application-form-access" type="button" (click)="openApplicationForm()">
+              <span class="document-mark application-mark" aria-hidden="true"><ion-icon name="document-text-outline"></ion-icon></span>
+              <span class="document-copy"><strong>Formulario de solicitud</strong><span>Completa la solicitud digital en cinco pasos</span></span>
+              <span class="upload-button">{{ applicationDraftHasContent ? 'Continuar' : 'Iniciar' }}</span>
+            </button>
           </div>
           <aside class="security-note">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-2.9 8-7 10-4.1-2-7-5.3-7-10V6l7-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>
@@ -411,10 +416,88 @@
     }
 
     @if (activeSection === 'solicitud') {
-      <section class="view detail-view" aria-labelledby="application-title">
-        <header class="view-heading"><button class="back-button" type="button" aria-label="Volver a más opciones" (click)="showSection('mas')">‹</button><h1 id="application-title">Solicitud de adopción</h1></header>
-        <p class="section-note">Estado de la solicitud</p>
-        <article class="card empty-panel"><span class="appointment-icon"><ion-icon name="document-text-outline"></ion-icon></span><strong>Solicitud</strong><p>El estado y los detalles de la solicitud se mostrarán cuando estén disponibles en tu cuenta.</p></article>
+      <section class="view detail-view application-view" aria-labelledby="application-title">
+        <header class="view-heading">
+          <button class="back-button" type="button" aria-label="Volver a Mis documentos" (click)="closeApplicationForm()">‹</button>
+          <h1 id="application-title">Solicitud de adopción</h1>
+        </header>
+        <p class="section-note">Completa la información por etapas. Los requisitos oficiales se confirmarán con tu institución.</p>
+
+        <section class="card application-card" aria-label="Formulario digital de solicitud">
+          <div class="application-progress-heading">
+            <div><span class="application-kicker">Paso {{ applicationStep }} de {{ applicationSteps.length }}</span><h2>{{ applicationSteps[applicationStep - 1] }}</h2></div>
+            <span class="application-progress-value">{{ applicationProgress }}%</span>
+          </div>
+          <div class="application-progress-track" role="progressbar" [attr.aria-valuenow]="applicationProgress" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="'Avance del formulario: ' + applicationProgress + '%'">
+            <span [style.width.%]="applicationProgress"></span>
+          </div>
+          <ol class="application-step-list" aria-label="Pasos del formulario">
+            @for (step of applicationSteps; track step; let index = $index) {
+              <li [class.step-active]="applicationStep === index + 1" [class.step-complete]="applicationStep > index + 1"><span>{{ index + 1 }}</span><span>{{ step }}</span></li>
+            }
+          </ol>
+
+          @if (applicationStep === 1) {
+            <div class="application-fields">
+              <p class="application-field-note">Datos de contacto. Los campos no están marcados como obligatorios porque los requisitos oficiales aún deben confirmarse.</p>
+              <div class="application-field-grid">
+                <label><span>Nombre(s)</span><input name="applicationFirstName" type="text" autocomplete="given-name" maxlength="100" [(ngModel)]="applicationDraft.firstName" placeholder="Escribe tu nombre" /></label>
+                <label><span>Apellidos</span><input name="applicationLastName" type="text" autocomplete="family-name" maxlength="120" [(ngModel)]="applicationDraft.lastName" placeholder="Escribe tus apellidos" /></label>
+                <label><span>Correo electrónico</span><input name="applicationEmail" type="email" autocomplete="email" maxlength="254" [(ngModel)]="applicationDraft.email" placeholder="nombre@correo.com" /></label>
+                <label><span>Teléfono</span><input name="applicationPhone" type="tel" autocomplete="tel" maxlength="20" [(ngModel)]="applicationDraft.phone" placeholder="Número de contacto" /></label>
+              </div>
+            </div>
+          } @else if (applicationStep === 2) {
+            <div class="application-fields">
+              <p class="application-field-note">Describe tu hogar de forma general. No incluyas datos de identificación ni información sensible.</p>
+              <div class="application-field-grid">
+                <label><span>Tipo de hogar</span><select name="applicationHouseholdType" [(ngModel)]="applicationDraft.householdType"><option value="">Selecciona una opción (opcional)</option><option value="casa">Casa</option><option value="apartamento">Apartamento</option><option value="otro">Otro</option></select></label>
+                <label><span>Personas que viven en el hogar</span><input name="applicationHouseholdSize" type="text" inputmode="numeric" maxlength="2" [(ngModel)]="applicationDraft.householdSize" placeholder="Opcional" /></label>
+                <label class="application-field-wide"><span>Descripción general del hogar</span><textarea name="applicationHouseholdNotes" rows="4" maxlength="1200" [(ngModel)]="applicationDraft.householdNotes" placeholder="Información que consideres pertinente"></textarea></label>
+              </div>
+            </div>
+          } @else if (applicationStep === 3) {
+            <div class="application-fields">
+              <p class="application-field-note">Comparte, si lo deseas, qué te motiva a iniciar este proceso. La institución confirmará las preguntas oficiales.</p>
+              <label><span>Motivación para adoptar</span><textarea name="applicationMotivation" rows="7" maxlength="3000" [(ngModel)]="applicationDraft.motivation" placeholder="Escribe tu reflexión"></textarea><small>{{ applicationDraft.motivation.length }}/3000</small></label>
+            </div>
+          } @else if (applicationStep === 4) {
+            <div class="application-fields">
+              <p class="application-field-note">Estas respuestas son orientativas y no representan una evaluación institucional.</p>
+              <fieldset class="availability-options"><legend>Momentos en los que podrías atender comunicaciones (opcional)</legend>
+                <label><input type="checkbox" value="mañana" [checked]="applicationDraft.availability.includes('mañana')" (change)="toggleApplicationAvailability($event)" /><span>Mañana</span></label>
+                <label><input type="checkbox" value="tarde" [checked]="applicationDraft.availability.includes('tarde')" (change)="toggleApplicationAvailability($event)" /><span>Tarde</span></label>
+                <label><input type="checkbox" value="noche" [checked]="applicationDraft.availability.includes('noche')" (change)="toggleApplicationAvailability($event)" /><span>Noche</span></label>
+              </fieldset>
+              <div class="application-field-grid">
+                <label><span>Red de apoyo (opcional)</span><textarea name="applicationSupportNetwork" rows="3" maxlength="1500" [(ngModel)]="applicationDraft.supportNetwork" placeholder="Personas o recursos que podrían acompañarte"></textarea></label>
+                <label><span>Preparación y disponibilidad (opcional)</span><textarea name="applicationPreparation" rows="3" maxlength="1500" [(ngModel)]="applicationDraft.preparationNotes" placeholder="Comparte cualquier información que consideres útil"></textarea></label>
+              </div>
+            </div>
+          } @else {
+            <div class="application-review">
+              <p class="application-field-note">Revisa tus respuestas. La declaración oficial y el envío se habilitarán cuando la institución y el backend definan el proceso.</p>
+              <section><h3>Datos personales</h3><p>{{ applicationDraft.firstName || 'Sin completar' }} {{ applicationDraft.lastName }}</p><p>{{ applicationDraft.email || 'Correo no indicado' }} · {{ applicationDraft.phone || 'Teléfono no indicado' }}</p></section>
+              <section><h3>Información del hogar</h3><p>{{ applicationDraft.householdType || 'Tipo de hogar no indicado' }} · {{ applicationDraft.householdSize || 'Cantidad de personas no indicada' }}</p><p>{{ applicationDraft.householdNotes || 'Sin descripción' }}</p></section>
+              <section><h3>Motivación para adoptar</h3><p>{{ applicationDraft.motivation || 'Sin respuesta' }}</p></section>
+              <section><h3>Disponibilidad y preparación</h3><p>{{ applicationDraft.availability.length ? applicationDraft.availability.join(', ') : 'Disponibilidad no indicada' }}</p><p>{{ applicationDraft.supportNetwork || 'Red de apoyo no indicada' }}</p><p>{{ applicationDraft.preparationNotes || 'Preparación no indicada' }}</p></section>
+              <aside class="application-pending-note" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>El guardado permanente, la declaración oficial y el envío están pendientes de integración. No se enviarán tus respuestas desde esta pantalla.</span></aside>
+            </div>
+          }
+
+          @if (applicationFeedback) { <p class="application-feedback" role="alert">{{ applicationFeedback }}</p> }
+          <div class="application-actions">
+            <button class="application-exit-button" type="button" (click)="saveAndExitApplication()">Guardar y salir</button>
+            <span class="application-actions-spacer"></span>
+            @if (applicationStep > 1) { <button class="application-secondary-button" type="button" (click)="previousApplicationStep()">Anterior</button> }
+            @if (applicationStep < applicationSteps.length) {
+              <button class="application-primary-button" type="button" (click)="continueApplicationStep()">Continuar</button>
+            } @else {
+              <button class="application-primary-button" type="button" (click)="requestApplicationSubmission()">Enviar solicitud</button>
+            }
+          </div>
+          <p class="application-storage-note">Las respuestas solo permanecen temporalmente en memoria mientras PathHome siga abierto. No se guardan en este dispositivo ni se envían.</p>
+        </section>
       </section>
     }
 

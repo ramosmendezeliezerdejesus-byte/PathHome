@@ -37,6 +37,20 @@ interface AssistantMessage {
   text: string;
 }
 
+interface AdoptionApplicationDraft {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  householdType: string;
+  householdSize: string;
+  householdNotes: string;
+  motivation: string;
+  availability: string[];
+  supportNetwork: string;
+  preparationNotes: string;
+}
+
 @Component({
   selector: 'app-dashboard',
   templateUrl: './dashboard.page.html',
@@ -52,6 +66,17 @@ export class DashboardPage implements OnDestroy {
   activeFilter: NotificationFilter = 'Todas';
   documentTab: DocumentTab = 'requeridos';
   appointmentTab: AppointmentTab = 'proximas';
+  applicationStep = 1;
+  applicationFeedback = '';
+  applicationReturnSection: DashboardSection = 'documentos';
+  readonly applicationSteps = [
+    'Datos personales',
+    'Información del hogar',
+    'Motivación para adoptar',
+    'Disponibilidad y preparación',
+    'Revisión, declaración y envío',
+  ];
+  applicationDraft: AdoptionApplicationDraft = this.createApplicationDraft();
   assistantDraft = '';
   assistantBusy = false;
   assistantError = '';
@@ -67,7 +92,6 @@ export class DashboardPage implements OnDestroy {
     { name: 'Certificado de antecedentes penales', description: 'Documento obligatorio' },
     { name: 'Informe médico', description: 'Documento obligatorio' },
     { name: 'Comprobante de ingresos', description: 'Documento obligatorio' },
-    { name: 'Formulario de solicitud', description: 'Documento obligatorio' },
   ];
   familyAppointments: FamilyAppointment[] = [];
   documentBusy = false;
@@ -426,6 +450,15 @@ export class DashboardPage implements OnDestroy {
     return this.requiredDocuments.filter((document) => uploadedTypes.has(document.name.toLocaleLowerCase('es'))).length;
   }
 
+  get applicationDraftHasContent(): boolean {
+    const { availability, ...fields } = this.applicationDraft;
+    return Object.values(fields).some((value) => value.trim().length > 0) || availability.length > 0;
+  }
+
+  get applicationProgress(): number {
+    return Math.round((this.applicationStep / this.applicationSteps.length) * 100);
+  }
+
   get documentProgress(): number {
     return Math.round((this.uploadedRequiredDocumentCount / this.requiredDocuments.length) * 100);
   }
@@ -536,6 +569,64 @@ export class DashboardPage implements OnDestroy {
   }
 
   openCatalog(): void { void this.router.navigateByUrl('/catalogo'); }
+
+  private createApplicationDraft(): AdoptionApplicationDraft {
+    return {
+      firstName: '', lastName: '', email: '', phone: '', householdType: '', householdSize: '',
+      householdNotes: '', motivation: '', availability: [], supportNetwork: '', preparationNotes: '',
+    };
+  }
+
+  openApplicationForm(): void {
+    this.applicationReturnSection = 'documentos';
+    this.applicationFeedback = '';
+    this.showSection('solicitud');
+  }
+
+  closeApplicationForm(): void {
+    this.applicationFeedback = '';
+    this.showSection(this.applicationReturnSection);
+  }
+
+  continueApplicationStep(): void {
+    this.applicationFeedback = '';
+    if (this.applicationStep === 1 && this.applicationDraft.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.applicationDraft.email.trim())) {
+      this.applicationFeedback = 'Revisa el formato del correo electrónico. Este campo es opcional y se valida solo si lo completas.';
+      return;
+    }
+    if (this.applicationStep === 1 && this.applicationDraft.phone.trim() && !/^\+?[\d\s()-]{7,20}$/.test(this.applicationDraft.phone.trim())) {
+      this.applicationFeedback = 'Revisa el formato del teléfono. Este campo es opcional y se valida solo si lo completas.';
+      return;
+    }
+    if (this.applicationStep === 2 && this.applicationDraft.householdSize.trim() && (!/^\d+$/.test(this.applicationDraft.householdSize) || Number(this.applicationDraft.householdSize) < 1)) {
+      this.applicationFeedback = 'Indica un número entero mayor que cero o deja el campo vacío.';
+      return;
+    }
+    this.applicationStep = Math.min(this.applicationStep + 1, this.applicationSteps.length);
+  }
+
+  previousApplicationStep(): void {
+    this.applicationFeedback = '';
+    this.applicationStep = Math.max(this.applicationStep - 1, 1);
+  }
+
+  toggleApplicationAvailability(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.applicationDraft.availability = input.checked
+      ? [...new Set([...this.applicationDraft.availability, input.value])]
+      : this.applicationDraft.availability.filter((item) => item !== input.value);
+  }
+
+  saveAndExitApplication(): void {
+    this.localNotice = this.applicationDraftHasContent
+      ? 'Saliste del formulario. Las respuestas permanecen temporalmente en memoria mientras PathHome siga abierto; no se guardaron de forma permanente.'
+      : 'No hay respuestas en este borrador. El guardado permanente estará disponible cuando se integre el backend.';
+    this.closeApplicationForm();
+  }
+
+  requestApplicationSubmission(): void {
+    this.applicationFeedback = 'El envío todavía está pendiente de integración. No se envió ningún dato.';
+  }
 
   showSection(section: DashboardSection): void {
     this.activeSection = section;
