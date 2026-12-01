@@ -2,10 +2,11 @@ import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { IonContent } from '@ionic/angular';
+import { ReportExportService, ReportSection } from '../core/reports/report-export.service';
 import { ChildInterestCase, FamilyNotification, FamilyPsychReport, PsychologistFamilyCase, SupabaseService } from '../core/supabase/supabase.service';
 import { AppointmentSchedulerComponent, AppointmentSchedulerDraft, AppointmentSchedulerFamilyOption } from '../shared/appointment-scheduler/appointment-scheduler.component';
 
-type PsychologistSection = 'inicio' | 'expedientes' | 'citas' | 'informes' | 'notificaciones' | 'perfil' | 'casos';
+type PsychologistSection = 'inicio' | 'expedientes' | 'citas' | 'informes' | 'reportes' | 'notificaciones' | 'perfil' | 'casos';
 
 interface CalendarDay { key: string; day: number; inMonth: boolean; }
 
@@ -49,6 +50,8 @@ export class PsychologistPage implements OnDestroy {
   familyAssignmentFeedback = '';
   familyAssignmentError = '';
   reportFeedback = '';
+  reportExportBusy = false;
+  reportExportError = '';
   profileFeedback = '';
   profilePhotoUrl = '';
   selectedPsychologistFamily: PsychologistFamilyCase | null = null;
@@ -89,6 +92,7 @@ export class PsychologistPage implements OnDestroy {
     { id: 'casos', label: 'Casos de vinculación' },
     { id: 'citas', label: 'Citas' },
     { id: 'informes', label: 'Informes' },
+    { id: 'reportes', label: 'Reportes' },
     { id: 'notificaciones', label: 'Notificaciones' },
     { id: 'perfil', label: 'Perfil' },
   ];
@@ -112,6 +116,7 @@ export class PsychologistPage implements OnDestroy {
     private readonly router: Router,
     private readonly supabase: SupabaseService,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly reportExport: ReportExportService,
   ) {
     this.authSubscription = this.supabase.client.auth.onAuthStateChange((_event, session) => {
       const user = session?.user ?? null;
@@ -215,9 +220,17 @@ export class PsychologistPage implements OnDestroy {
 
   async loadChildInterestCases(): Promise<void> {
     try {
-      const cases = await this.supabase.listChildInterestCases();
+      const [cases, appointments] = await Promise.all([
+        this.supabase.listChildInterestCases(),
+        this.supabase.listPsychologistFamilyAppointments().catch(() => []),
+      ]);
       this.childInterestCases = await Promise.all(cases.map(async (item) => {
-        if (item.status !== 'visita_hogar_disponible' || !item.psychologist_id) return item;
+        if (!item.psychologist_id) return item;
+        if (item.status === 'cita_hogar_programada') {
+          const appointment = appointments.find((candidate) => candidate.child_interest_case_id === item.id && candidate.appointment_type === 'visita_hogar');
+          return { ...item, family_home_address: appointment?.appointment_location ?? null };
+        }
+        if (item.status !== 'visita_hogar_disponible') return item;
         try {
           const familyHomeAddress = await this.supabase.getFamilyHomeAddressForPsychologist(item.id);
           return { ...item, family_home_address: familyHomeAddress };
@@ -237,6 +250,24 @@ export class PsychologistPage implements OnDestroy {
   get activeChildInterestCases(): ChildInterestCase[] { return this.childInterestCases.filter((item) => item.status !== 'finalizado'); }
   get completedChildInterestCases(): ChildInterestCase[] { return this.childInterestCases.filter((item) => item.status === 'finalizado'); }
   isOtherPsychologistCase(item: ChildInterestCase): boolean { return !!item.psychologist_id && item.family_id === null; }
+
+  async downloadOperationalReport(format: 'pdf' | 'excel'): Promise<void> {
+    this.reportExportBusy = true; this.reportExportError = ''; this.changeDetector.detectChanges();
+    try {
+      const sections: ReportSection[] = [
+        { name: 'Solicitudes', rows: this.approvedFamilies.map((family) => ({ Familia: family.full_name, Correo: family.email, Estado: family.status, Asignación: family.assigned_to_me ? 'A mi cargo' : family.available_for_claim ? 'Disponible' : 'No asignado' })) },
+        { name: 'Documentos', rows: this.assignedFamilies.flatMap((family) => family.documents.map((document) => ({ Familia: family.full_name, Documento: document.document_type, Archivo: document.name, Fecha: document.created_at }))) },
+        { name: 'Citas', rows: this.psychologistAppointments.map((appointment) => ({ Familia: appointment.family_name ?? 'Familia', Cita: appointment.title, Fecha: appointment.appointment_date, Hora: appointment.appointment_time.slice(0, 5), Estado: appointment.attended_at ? 'Realizada' : 'Pendiente' })) },
+        { name: 'Procesos', rows: this.childInterestCases.map((item) => ({ Familia: item.family_name, Niño: item.child_name, Proceso: 'Vinculación familiar', Estado: item.status, Decisión: item.institution_decision ?? 'Pendiente', Fecha: item.created_at })) },
+        { name: 'Informes', rows: this.familyPsychReports.map((report) => ({ Familia: report.family_name, Fecha: report.appointment_date, Estado: report.status, 'Observaciones profesionales': report.observations, Recomendación: report.recommendation })) },
+        { name: 'Niños de tus procesos', rows: [...new Map(this.childInterestCases.map((item) => [item.child_id ?? item.id, item])).values()].map((item) => ({ Niño: item.child_name, Edad: item.child_age ?? 'No indicada', Familia: item.family_name, Proceso: 'Vinculación familiar', Estado: item.status, Decisión: item.institution_decision ?? 'Pendiente', 'Fecha de registro': item.created_at })) },
+        { name: 'Niños entregados a familias', rows: this.childInterestCases.filter((item) => ['entrega_confirmada', 'finalizado'].includes(item.status) && !!item.attended_at).map((item) => ({ Niño: item.child_name, Edad: item.child_age ?? 'No indicada', Familia: item.family_name, Estado: 'Entregado', 'Fecha de entrega': item.attended_at ?? '—', 'Proceso finalizado': item.status === 'finalizado' ? 'Sí' : 'No' })) },
+      ];
+      if (format === 'pdf') await this.reportExport.exportPdf('Reporte psicológico', 'Expedientes asignados, citas, procesos e informes de tu cuenta', sections);
+      else await this.reportExport.exportExcel('Reporte psicológico', 'Expedientes asignados, citas, documentos, procesos e informes de tu cuenta', sections);
+    } catch (error) { this.reportExportError = error instanceof Error ? error.message : 'No se pudo generar el reporte.'; }
+    finally { this.reportExportBusy = false; this.changeDetector.detectChanges(); }
+  }
 
   async claimApprovedFamilyCase(family: PsychologistFamilyCase): Promise<void> {
     this.familyAssignmentError = '';
@@ -288,6 +319,10 @@ export class PsychologistPage implements OnDestroy {
     }
     catch (error) { this.workflowError = error instanceof Error ? error.message : 'No se pudo agendar la visita.'; }
     finally { this.workflowBusyCaseId = null; this.changeDetector.detectChanges(); }
+  }
+
+  googleMapsDirections(location: string | null | undefined): string {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(location?.trim() ?? '')}`;
   }
 
   async confirmWorkflowAppointment(item: ChildInterestCase): Promise<void> {
@@ -624,6 +659,19 @@ export class PsychologistPage implements OnDestroy {
     } catch (error) {
       this.appointmentFeedback = error instanceof Error ? error.message : 'No se pudo abrir el documento.';
     }
+  }
+
+  applicationFields(answers: Record<string, unknown>): { label: string; value: string }[] {
+    const labels: Record<string, string> = { firstName: 'Nombre(s)', lastName: 'Apellidos', email: 'Correo electrónico', phone: 'Teléfono', householdType: 'Tipo de hogar', householdSize: 'Personas en el hogar', householdNotes: 'Información del hogar', motivation: 'Motivación para adoptar', availability: 'Disponibilidad', supportNetwork: 'Red de apoyo', preparationNotes: 'Preparación y disponibilidad' };
+    return Object.entries(labels).map(([key, label]) => ({ label, value: Array.isArray(answers[key]) ? (answers[key] as unknown[]).join(', ') || 'No indicado' : String(answers[key] ?? '').trim() || 'No indicado' }));
+  }
+
+  openFamilyApplication(answers: Record<string, unknown>): void {
+    const fields = this.applicationFields(answers);
+    const rows = fields.map(({ label, value }) => `<tr><th>${label}</th><td>${value}</td></tr>`).join('');
+    const escaped = rows.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;(tr|\/tr|th|\/th|td|\/td)&gt;/g, '<$1>');
+    const document = new Blob([`<!doctype html><html lang="es"><meta charset="utf-8"><title>Formulario de solicitud</title><style>body{font:16px Arial,sans-serif;color:#454d7b;margin:40px}h1{font-size:24px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px;border-bottom:1px solid #e7e2ef;vertical-align:top}th{width:30%}</style><h1>Formulario de solicitud familiar</h1><table>${escaped}</table></html>`], { type: 'text/html' });
+    window.open(URL.createObjectURL(document), '_blank', 'noopener');
   }
 
   private async loadProfile(): Promise<void> {

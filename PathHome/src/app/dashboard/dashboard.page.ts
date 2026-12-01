@@ -83,6 +83,8 @@ export class DashboardPage implements OnDestroy {
     'Revisión, declaración y envío',
   ];
   applicationDraft: AdoptionApplicationDraft = this.createApplicationDraft();
+  applicationSubmitted = false;
+  applicationSubmitting = false;
   assistantDraft = '';
   assistantBusy = false;
   assistantError = '';
@@ -150,6 +152,7 @@ export class DashboardPage implements OnDestroy {
       this.hasLoadedInitialData = false;
       this.dashboardLoading = !!userId;
       this.uploadedDocuments = [];
+      this.applicationSubmitted = false;
       this.familyApprovalStatus = null;
       this.familyOutcome = null;
       this.familyAppointments = [];
@@ -288,6 +291,7 @@ export class DashboardPage implements OnDestroy {
       this.loadFamilyChildInterestCases(),
       this.loadFamilyApprovalStatus(),
       this.loadFamilyOutcome(),
+      this.loadFamilyApplication(),
     ]).catch(() => undefined).finally(() => this.changeDetector.detectChanges());
     try {
       if (!this.hasLoadedInitialData) {
@@ -703,6 +707,16 @@ export class DashboardPage implements OnDestroy {
     this.showSection('solicitud');
   }
 
+  private async loadFamilyApplication(): Promise<void> {
+    try {
+      const saved = await this.supabase.getMyFamilyApplication();
+      if (!saved?.answers) return;
+      const answers = saved.answers as Partial<AdoptionApplicationDraft>;
+      this.applicationDraft = { ...this.createApplicationDraft(), ...answers, availability: Array.isArray(answers.availability) ? answers.availability : [] };
+      this.applicationSubmitted = true;
+    } catch { /* La migración del formulario puede no estar instalada aún. */ }
+  }
+
   closeApplicationForm(): void {
     this.applicationFeedback = '';
     this.showSection(this.applicationReturnSection);
@@ -738,14 +752,22 @@ export class DashboardPage implements OnDestroy {
   }
 
   saveAndExitApplication(): void {
-    this.localNotice = this.applicationDraftHasContent
-      ? 'Saliste del formulario. Las respuestas permanecen temporalmente en memoria mientras PathHome siga abierto; no se guardaron de forma permanente.'
-      : 'No hay respuestas en este borrador. El guardado permanente estará disponible cuando se integre el backend.';
+    this.localNotice = this.applicationDraftHasContent ? 'El borrador se conserva mientras PathHome siga abierto.' : '';
     this.closeApplicationForm();
   }
 
-  requestApplicationSubmission(): void {
-    this.applicationFeedback = 'El envío todavía está pendiente de integración. No se envió ningún dato.';
+  async requestApplicationSubmission(): Promise<void> {
+    this.applicationFeedback = '';
+    this.applicationSubmitting = true;
+    this.changeDetector.detectChanges();
+    try {
+      await this.supabase.submitFamilyApplication({ ...this.applicationDraft, availability: [...this.applicationDraft.availability] });
+      this.applicationSubmitted = true;
+      this.applicationFeedback = 'La solicitud se envió correctamente y está pendiente de revisión institucional.';
+      this.closeApplicationForm();
+    } catch (error) {
+      this.applicationFeedback = error instanceof Error ? error.message : 'No se pudo enviar la solicitud.';
+    } finally { this.applicationSubmitting = false; this.changeDetector.detectChanges(); }
   }
 
   showSection(section: DashboardSection): void {

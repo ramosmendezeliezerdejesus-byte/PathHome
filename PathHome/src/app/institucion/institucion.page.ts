@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { IonContent, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
+import { ReportExportService, ReportSection } from '../core/reports/report-export.service';
 import {
   addOutline,
   businessOutline,
@@ -90,6 +91,8 @@ export class InstitutionPage implements OnDestroy {
   familyCasesError = '';
   familyCasesNotice = '';
   familyReviewLoading = false;
+  reportBusy = false;
+  reportError = '';
   institutionReports: FamilyPsychReport[] = [];
   reportsLoading = false;
   reportsError = '';
@@ -297,7 +300,7 @@ export class InstitutionPage implements OnDestroy {
     return this.activeSection;
   }
 
-  constructor(private readonly supabase: SupabaseService, private readonly router: Router, private readonly changeDetector: ChangeDetectorRef) {
+  constructor(private readonly supabase: SupabaseService, private readonly router: Router, private readonly changeDetector: ChangeDetectorRef, private readonly reportExport: ReportExportService) {
     addIcons({ addOutline, businessOutline, calendarOutline, cameraOutline, checkmarkCircleOutline, createOutline, documentTextOutline, eyeOutline, folderOutline, folderOpenOutline, homeOutline, logOutOutline, notificationsOutline, personOutline, peopleOutline, pieChartOutline, shieldCheckmarkOutline, trashOutline });
     this.institutionNotificationChannel = this.supabase.client.channel('institution-notifications-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'institution_notifications' }, () => {
@@ -362,6 +365,7 @@ export class InstitutionPage implements OnDestroy {
     if (section === 'citas') void this.loadChildInterestCases();
     if (section === 'informes') void this.loadInstitutionReports();
     if (section === 'notificaciones') void this.loadInstitutionNotifications();
+    if (section === 'reportes') void Promise.all([this.loadFamilyCases(), this.loadInstitutionReports(), this.loadChildInterestCases()]);
     this.selectedReport = null;
     this.reportDecisionReason = '';
   }
@@ -394,8 +398,28 @@ export class InstitutionPage implements OnDestroy {
       this.caseWorkflowNotice = type === 'visita_inicial' ? 'Cita inicial agendada y notificada a la familia.' : 'Cita de entrega agendada y notificada a la familia y al psicólogo responsable.';
       this.workflowDraft = { ...this.workflowDraft, date: '', time: '', location: '', note: '' };
       await this.loadChildInterestCases();
-    } catch (error) { this.caseWorkflowError = error instanceof Error ? error.message : 'No se pudo agendar la cita.'; }
+    } catch (error) { this.caseWorkflowError = this.appointmentScheduleError(error); }
     finally { this.caseWorkflowBusy = false; this.changeDetector.markForCheck(); }
+  }
+
+  private appointmentScheduleError(error: unknown): string {
+    const message = this.actionError(error, 'No se pudo agendar la cita.');
+    const normalized = message.toLowerCase();
+    if (normalized.includes('pgrst202') ||
+        (normalized.includes('child_case_schedule_appointment') && normalized.includes('schema cache'))) {
+      return 'Falta actualizar la base de datos para agendar citas con dirección. Ejecuta el archivo supabase/appointment_locations.sql en el SQL Editor de Supabase y vuelve a intentarlo.';
+    }
+    return message;
+  }
+
+  private appointmentUpdateError(error: unknown): string {
+    const message = this.actionError(error, 'No se pudo actualizar la cita.');
+    const normalized = message.toLowerCase();
+    if (normalized.includes('pgrst202') ||
+        (normalized.includes('institution_update_initial_visit') && normalized.includes('schema cache'))) {
+      return 'Falta actualizar la función para editar citas en Supabase. Ejecuta el archivo supabase/appointment_locations.sql en el SQL Editor y vuelve a intentarlo.';
+    }
+    return message;
   }
 
   async confirmInitialVisit(item: ChildInterestCase): Promise<void> {
@@ -431,7 +455,7 @@ export class InstitutionPage implements OnDestroy {
       this.caseWorkflowNotice = 'Cita actualizada y notificada a la familia.';
       this.cancelInitialVisitEdit();
       await this.loadChildInterestCases();
-    } catch (error) { this.caseWorkflowError = error instanceof Error ? error.message : 'No se pudo actualizar la cita.'; }
+    } catch (error) { this.caseWorkflowError = this.appointmentUpdateError(error); }
     finally { this.caseWorkflowBusy = false; this.changeDetector.markForCheck(); }
   }
 
@@ -525,6 +549,23 @@ export class InstitutionPage implements OnDestroy {
     return new Intl.DateTimeFormat('es-DO', { dateStyle: 'medium' }).format(new Date(`${value}T12:00:00`));
   }
 
+  async downloadInstitutionReport(format: 'pdf' | 'excel'): Promise<void> {
+    this.reportBusy = true; this.reportError = ''; this.changeDetector.markForCheck();
+    try {
+      const sections: ReportSection[] = [
+        { name: 'Solicitudes', rows: this.familyCases.map((family) => ({ Familia: family.full_name, Correo: family.email, Estado: family.status, 'Fecha de revisión': family.approved_at ?? 'Pendiente' })) },
+        { name: 'Documentos', rows: this.familyCases.flatMap((family) => family.documents.map((document) => ({ Familia: family.full_name, Documento: document.document_type, Archivo: document.name, Fecha: document.created_at }))) },
+        { name: 'Citas', rows: this.institutionAppointments.map((item) => ({ Familia: item.family_name, Niño: item.child_name, Tipo: item.appointment_type ?? 'Proceso', Fecha: item.appointment_date ?? '—', Hora: item.appointment_time ?? '—', Estado: item.status })) },
+        { name: 'Procesos', rows: this.childInterestCases.map((item) => ({ Familia: item.family_name, Niño: item.child_name, Proceso: 'Vinculación familiar', Estado: item.status, Decisión: item.institution_decision ?? 'Pendiente', Fecha: item.created_at })) },
+        { name: 'Niños publicados', rows: this.institutionChildren.filter((child) => !this.childInterestCases.some((item) => item.child_id === child.id)).map((child) => ({ Nombre: child.name, Edad: child.age, Género: child.gender, Institución: child.institution_name, Características: child.characteristics.join(', '), Intereses: child.interests.join(', '), Resumen: child.summary ?? 'Sin descripción', Publicado: 'Sí', 'Fecha de registro': child.created_at })) },
+        { name: 'Niños entregados a familias', rows: this.childInterestCases.filter((item) => ['entrega_confirmada', 'finalizado'].includes(item.status) && !!item.attended_at).map((item) => ({ Niño: item.child_name, Familia: item.family_name, Institución: this.institutionName, Estado: 'Entregado', 'Fecha de entrega': item.attended_at ?? '—', 'Proceso finalizado': item.status === 'finalizado' ? 'Sí' : 'No' })) },
+      ];
+      if (format === 'pdf') await this.reportExport.exportPdf('Reporte institucional', `${this.institutionName} · solicitudes, documentos, citas y procesos`, sections);
+      else await this.reportExport.exportExcel('Reporte institucional', `${this.institutionName} · solicitudes, documentos, citas y procesos`, sections);
+    } catch (error) { this.reportError = error instanceof Error ? error.message : 'No se pudo generar el reporte.'; }
+    finally { this.reportBusy = false; this.changeDetector.markForCheck(); }
+  }
+
   async loadFamilyCases(): Promise<void> {
     this.familyCasesLoading = true;
     this.familyCasesError = '';
@@ -566,6 +607,18 @@ export class InstitutionPage implements OnDestroy {
 
   formatFamilyDate(value: string): string {
     return new Intl.DateTimeFormat('es-DO', { dateStyle: 'medium' }).format(new Date(value));
+  }
+
+  applicationFields(answers: Record<string, unknown>): { label: string; value: string }[] {
+    const labels: Record<string, string> = { firstName: 'Nombre(s)', lastName: 'Apellidos', email: 'Correo electrónico', phone: 'Teléfono', householdType: 'Tipo de hogar', householdSize: 'Personas en el hogar', householdNotes: 'Información del hogar', motivation: 'Motivación para adoptar', availability: 'Disponibilidad', supportNetwork: 'Red de apoyo', preparationNotes: 'Preparación y disponibilidad' };
+    return Object.entries(labels).map(([key, label]) => ({ label, value: Array.isArray(answers[key]) ? (answers[key] as unknown[]).join(', ') || 'No indicado' : String(answers[key] ?? '').trim() || 'No indicado' }));
+  }
+
+  openFamilyApplication(answers: Record<string, unknown>): void {
+    const rows = this.applicationFields(answers).map(({ label, value }) => `<tr><th>${label}</th><td>${value}</td></tr>`).join('');
+    const escaped = rows.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&lt;(tr|\/tr|th|\/th|td|\/td)&gt;/g, '<$1>');
+    const document = new Blob([`<!doctype html><html lang="es"><meta charset="utf-8"><title>Formulario de solicitud</title><style>body{font:16px Arial,sans-serif;color:#454d7b;margin:40px}h1{font-size:24px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px;border-bottom:1px solid #e7e2ef;vertical-align:top}th{width:30%}</style><h1>Formulario de solicitud familiar</h1><table>${escaped}</table></html>`], { type: 'text/html' });
+    window.open(URL.createObjectURL(document), '_blank', 'noopener');
   }
 
   toggleMobileMenu(): void {

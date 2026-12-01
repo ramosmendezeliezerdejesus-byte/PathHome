@@ -282,7 +282,7 @@ begin
   if not ((appointment_kind='visita_inicial' and c.institution_id=auth.uid() and public.is_pathhome_institution() and c.status in ('interes_recibido','cita_inicial_programada'))
     or (appointment_kind='visita_hogar' and c.psychologist_id=auth.uid() and public.is_pathhome_psychologist() and c.status='visita_hogar_disponible')
     or (appointment_kind='entrega' and c.institution_id=auth.uid() and public.is_pathhome_institution() and c.status='entrega_disponible')) then raise exception 'No tienes permiso para agendar esta cita en la etapa actual.' using errcode='42501'; end if;
-  if target_date < current_date then raise exception 'Selecciona una fecha futura.'; end if;
+  if target_date + target_time <= (now() at time zone 'America/Santo_Domingo') then raise exception 'La hora seleccionada ya pasó. Elige una hora futura.' using errcode='22007'; end if;
   insert into public.family_appointments(family_id,psychologist_id,institution_id,organizer_id,child_interest_case_id,appointment_type,title,appointment_date,appointment_time,note)
   values(c.family_id,c.psychologist_id,c.institution_id,auth.uid(),c.id,appointment_kind,
     case appointment_kind when 'visita_inicial' then 'Visita inicial en la institución' when 'visita_hogar' then 'Visita al hogar' else 'Coordinación de entrega' end,target_date,target_time,appointment_note)

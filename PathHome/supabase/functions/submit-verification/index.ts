@@ -30,8 +30,15 @@ Deno.serve(async (request) => {
     if (!url || !serviceKey) throw new Error('Falta configurar el acceso interno de Supabase.');
     const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
     const { data: userData, error: userError } = await admin.auth.admin.getUserById(userId);
-    if (userError || !userData.user || userData.user.user_metadata?.account_type !== accountType ||
-        userData.user.user_metadata?.verification_submission_token !== submissionToken) {
+    const user = userData.user;
+    const accountTypeMatches = user?.user_metadata?.account_type === accountType;
+    const submissionTokenMatches = user?.user_metadata?.verification_submission_token === submissionToken;
+    if (userError || !user || !accountTypeMatches || !submissionTokenMatches) {
+      console.error('Verification registration validation failed', {
+        userFound: Boolean(user),
+        accountTypeMatches,
+        submissionTokenMatches,
+      });
       return respond({ error: 'No se pudo validar el registro. Vuelve a enviar la solicitud.' }, 403);
     }
 
@@ -62,7 +69,13 @@ Deno.serve(async (request) => {
 
     return respond({ ok: true }, 200);
   } catch (error) {
-    return respond({ error: error instanceof Error ? error.message : 'No se pudo enviar el documento.' }, 400);
+    const message = error instanceof Error
+      ? error.message
+      : error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message
+        : 'No se pudo enviar el documento por un error inesperado.';
+    console.error('Verification document submission failed:', message);
+    return respond({ error: message }, 400);
   }
 });
 

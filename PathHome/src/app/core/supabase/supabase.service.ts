@@ -32,8 +32,9 @@ export interface AdminUser {
 export interface FamilyDocument {
   id: string; family_id: string; name: string; document_type: string; storage_path: string; created_at: string;
 }
+export interface FamilyApplication { family_id: string; answers: Record<string, unknown>; submitted_at: string; }
 export interface FamilyCase {
-  family_id: string; full_name: string; email: string; status: 'pendiente' | 'aprobada' | 'rechazada'; approved_at: string | null; documents: FamilyDocument[];
+  family_id: string; full_name: string; email: string; status: 'pendiente' | 'aprobada' | 'rechazada'; approved_at: string | null; documents: FamilyDocument[]; application?: FamilyApplication | null;
 }
 export interface PsychologistFamilyCase extends Omit<FamilyCase, 'status'> {
   status: FamilyCase['status'] | 'finalizado';
@@ -63,6 +64,11 @@ export interface FamilyNotification {
   message: string;
   created_at: string;
   read_at: string | null;
+}
+
+export interface AdminActivity {
+  id: string; actor_id: string | null; actor_name: string; actor_email: string | null; action: string; entity: string;
+  entity_id: string | null; details: Record<string, unknown>; created_at: string;
 }
 
 export interface InstitutionNotification {
@@ -348,6 +354,18 @@ export class SupabaseService {
     return (data ?? []) as AdminUser[];
   }
 
+  async listAdminActivities(): Promise<AdminActivity[]> {
+    const { data, error } = await this.client.rpc('admin_list_activity_log');
+    if (error) throw error;
+    return (data ?? []) as AdminActivity[];
+  }
+
+  async getAdminOperationalReport(): Promise<Record<string, Record<string, string | number>[]> > {
+    const { data, error } = await this.client.rpc('admin_get_operational_report');
+    if (error) throw error;
+    return (data ?? {}) as Record<string, Record<string, string | number>[]>;
+  }
+
   async changeAdminUserRole(userId: string, accountType: AdminUser['account_type']): Promise<void> {
     const { error } = await this.client.rpc('admin_change_user_role', {
       target_user_id: userId,
@@ -543,6 +561,20 @@ export class SupabaseService {
     return (data ?? []) as FamilyDocument[];
   }
 
+  async submitFamilyApplication(answers: Record<string, unknown>): Promise<void> {
+    const { data, error: authError } = await this.client.auth.getUser();
+    if (authError) throw authError;
+    if (!data.user) throw new Error('Inicia sesión nuevamente para enviar la solicitud.');
+    const { error } = await this.client.from('family_applications').upsert({ family_id: data.user.id, answers, submitted_at: new Date().toISOString() }, { onConflict: 'family_id' });
+    if (error) throw error;
+  }
+
+  async getMyFamilyApplication(): Promise<FamilyApplication | null> {
+    const { data, error } = await this.client.from('family_applications').select('*').maybeSingle();
+    if (error) throw error;
+    return data as FamilyApplication | null;
+  }
+
   async getMyFamilyApprovalStatus(): Promise<FamilyCase['status'] | null> {
     const { data, error } = await this.client.from('family_cases').select('status').maybeSingle();
     if (error) throw error;
@@ -606,14 +638,14 @@ export class SupabaseService {
     if (error) throw error;
   }
 
-  async listAdminFamilyCases(): Promise<FamilyCase[]> {
-    const { data, error } = await this.client.rpc('admin_list_family_cases');
-    if (error) throw error;
-    return ((data ?? []) as FamilyCase[]).filter((family) => family.documents?.length > 0);
-  }
-
   async listInstitutionFamilyCases(): Promise<FamilyCase[]> {
     const { data, error } = await this.client.rpc('institution_list_family_cases');
+    if (error) throw error;
+    return ((data ?? []) as FamilyCase[]).filter((family) => family.documents?.length > 0 || !!family.application);
+  }
+
+  async listAdminFamilyCases(): Promise<FamilyCase[]> {
+    const { data, error } = await this.client.rpc('admin_list_family_cases');
     if (error) throw error;
     return ((data ?? []) as FamilyCase[]).filter((family) => family.documents?.length > 0);
   }

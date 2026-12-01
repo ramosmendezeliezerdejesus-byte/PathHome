@@ -78,7 +78,7 @@
             </button>
             @if (childCaseHasUpcomingAppointment(childCase) && childCase.appointment_location) {
               <span class="appointment-address">{{ childCase.appointment_location }}</span>
-              <a class="appointment-directions" [href]="googleMapsDirections(childCase.appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a>
+              @if (childCase.appointment_type !== 'visita_hogar') { <a class="appointment-directions" [href]="googleMapsDirections(childCase.appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a> }
             }
           </article>
         } @else if (childInterestCasesLoaded && upcomingFamilyAppointments.length) {
@@ -89,7 +89,7 @@
             </button>
             @if (upcomingFamilyAppointments[0].appointment_location) {
               <span class="appointment-address">{{ upcomingFamilyAppointments[0].appointment_location }}</span>
-              <a class="appointment-directions" [href]="googleMapsDirections(upcomingFamilyAppointments[0].appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a>
+              @if (upcomingFamilyAppointments[0].appointment_type !== 'visita_hogar') { <a class="appointment-directions" [href]="googleMapsDirections(upcomingFamilyAppointments[0].appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a> }
             }
           </article>
         } @else if (childInterestCasesLoaded && familyOutcome?.status === 'aceptada') {
@@ -167,7 +167,7 @@
                 <div><span class="eyebrow">{{ childCase.appointment_type === 'visita_inicial' ? 'VISITA INICIAL' : childCase.appointment_type === 'visita_hogar' ? 'VISITA AL HOGAR' : 'CITA DE ENTREGA' }}</span><strong>{{ appointmentDate(childCase.appointment_date!) }} · {{ appointmentTime(childCase.appointment_time!) }}</strong></div>
                 @if (childCase.appointment_location) {
                   <p>{{ childCase.appointment_location }}</p>
-                  <a class="maps-link" [href]="googleMapsDirections(childCase.appointment_location)" target="_blank" rel="noopener noreferrer"><ion-icon name="navigate-outline" aria-hidden="true"></ion-icon> Cómo llegar</a>
+                  @if (childCase.appointment_type !== 'visita_hogar') { <a class="maps-link" [href]="googleMapsDirections(childCase.appointment_location)" target="_blank" rel="noopener noreferrer"><ion-icon name="navigate-outline" aria-hidden="true"></ion-icon> Cómo llegar</a> }
                 }
               </article>
             }
@@ -267,7 +267,7 @@
                 <div class="appointment-detail-copy">
                   <h2>{{ appointment.title }}</h2>
                   <p>{{ appointmentDate(appointment.appointment_date) }} · {{ appointmentTime(appointment.appointment_time) }}</p>
-                  @if (appointment.appointment_location) { <p class="appointment-address">{{ appointment.appointment_location }}</p><a class="appointment-directions" [href]="googleMapsDirections(appointment.appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a> }
+                  @if (appointment.appointment_location) { <p class="appointment-address">{{ appointment.appointment_location }}</p>@if (appointment.appointment_type !== 'visita_hogar') { <a class="appointment-directions" [href]="googleMapsDirections(appointment.appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a> } }
                   @if (appointment.note) { <p>{{ appointment.note }}</p> }
                 </div>
               </article>
@@ -276,7 +276,7 @@
         } @else {
           <div class="appointment-list">
             @for (appointment of completedFamilyAppointments; track appointment.id) {
-              <article class="card appointment-detail"><span class="appointment-icon"><ion-icon name="checkmark-circle-outline"></ion-icon></span><div class="appointment-detail-copy"><h2>{{ appointment.title }} · Asistencia confirmada</h2><p>{{ appointmentDate(appointment.appointment_date) }} · {{ appointmentTime(appointment.appointment_time) }}</p>@if (appointment.appointment_location) { <p class="appointment-address">{{ appointment.appointment_location }}</p><a class="appointment-directions" [href]="googleMapsDirections(appointment.appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a> }@if (appointment.note) { <p>{{ appointment.note }}</p> }</div></article>
+              <article class="card appointment-detail"><span class="appointment-icon"><ion-icon name="checkmark-circle-outline"></ion-icon></span><div class="appointment-detail-copy"><h2>{{ appointment.title }} · Asistencia confirmada</h2><p>{{ appointmentDate(appointment.appointment_date) }} · {{ appointmentTime(appointment.appointment_time) }}</p>@if (appointment.appointment_location) { <p class="appointment-address">{{ appointment.appointment_location }}</p>@if (appointment.appointment_type !== 'visita_hogar') { <a class="appointment-directions" [href]="googleMapsDirections(appointment.appointment_location)" target="_blank" rel="noopener noreferrer">Llévame</a> } }@if (appointment.note) { <p>{{ appointment.note }}</p> }</div></article>
             } @empty { <div class="card empty-panel"><strong>No hay citas anteriores</strong><p>Las citas completadas aparecerán aquí.</p></div> }
           </div>
         }
@@ -527,12 +527,12 @@
             </div>
           } @else if (applicationStep === 3) {
             <div class="application-fields">
-              <p class="application-field-note">Comparte, si lo deseas, qué te motiva a iniciar este proceso. La institución confirmará las preguntas oficiales.</p>
+              <p class="application-field-note">Comparte qué te motiva a iniciar este proceso.</p>
               <label><span>Motivación para adoptar</span><textarea name="applicationMotivation" rows="7" maxlength="3000" [(ngModel)]="applicationDraft.motivation" placeholder="Escribe tu reflexión"></textarea><small>{{ applicationDraft.motivation.length }}/3000</small></label>
             </div>
           } @else if (applicationStep === 4) {
             <div class="application-fields">
-              <p class="application-field-note">Estas respuestas son orientativas y no representan una evaluación institucional.</p>
+              <p class="application-field-note">Indica cuándo estarás disponible y qué apoyo tendrás.</p>
               <fieldset class="availability-options"><legend>Momentos en los que podrías atender comunicaciones (opcional)</legend>
                 <label><input type="checkbox" value="mañana" [checked]="applicationDraft.availability.includes('mañana')" (change)="toggleApplicationAvailability($event)" /><span>Mañana</span></label>
                 <label><input type="checkbox" value="tarde" [checked]="applicationDraft.availability.includes('tarde')" (change)="toggleApplicationAvailability($event)" /><span>Tarde</span></label>
@@ -545,12 +545,12 @@
             </div>
           } @else {
             <div class="application-review">
-              <p class="application-field-note">Revisa tus respuestas. La declaración oficial y el envío se habilitarán cuando la institución y el backend definan el proceso.</p>
+              <p class="application-field-note">Revisa tus respuestas antes de enviarlas a la institución.</p>
               <section><h3>Datos personales</h3><p>{{ applicationDraft.firstName || 'Sin completar' }} {{ applicationDraft.lastName }}</p><p>{{ applicationDraft.email || 'Correo no indicado' }} · {{ applicationDraft.phone || 'Teléfono no indicado' }}</p></section>
               <section><h3>Información del hogar</h3><p>{{ applicationDraft.householdType || 'Tipo de hogar no indicado' }} · {{ applicationDraft.householdSize || 'Cantidad de personas no indicada' }}</p><p>{{ applicationDraft.householdNotes || 'Sin descripción' }}</p></section>
               <section><h3>Motivación para adoptar</h3><p>{{ applicationDraft.motivation || 'Sin respuesta' }}</p></section>
               <section><h3>Disponibilidad y preparación</h3><p>{{ applicationDraft.availability.length ? applicationDraft.availability.join(', ') : 'Disponibilidad no indicada' }}</p><p>{{ applicationDraft.supportNetwork || 'Red de apoyo no indicada' }}</p><p>{{ applicationDraft.preparationNotes || 'Preparación no indicada' }}</p></section>
-              <aside class="application-pending-note" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>El guardado permanente, la declaración oficial y el envío están pendientes de integración. No se enviarán tus respuestas desde esta pantalla.</span></aside>
+              <aside class="application-pending-note" role="status"><ion-icon name="information-circle-outline" aria-hidden="true"></ion-icon><span>{{ applicationSubmitted ? 'Tu formulario fue enviado y está disponible en el expediente para revisión institucional.' : 'Al enviar, tus respuestas quedarán guardadas y visibles para la institución.' }}</span></aside>
             </div>
           }
 
@@ -562,10 +562,10 @@
             @if (applicationStep < applicationSteps.length) {
               <button class="application-primary-button" type="button" (click)="continueApplicationStep()">Continuar</button>
             } @else {
-              <button class="application-primary-button" type="button" (click)="requestApplicationSubmission()">Enviar solicitud</button>
+              <button class="application-primary-button" type="button" [disabled]="applicationSubmitting" (click)="requestApplicationSubmission()">{{ applicationSubmitting ? 'Enviando…' : applicationSubmitted ? 'Actualizar solicitud' : 'Enviar solicitud' }}</button>
             }
           </div>
-          <p class="application-storage-note">Las respuestas solo permanecen temporalmente en memoria mientras PathHome siga abierto. No se guardan en este dispositivo ni se envían.</p>
+          <p class="application-storage-note">Tus respuestas se guardan en tu expediente privado de PathHome.</p>
         </section>
       </section>
     }

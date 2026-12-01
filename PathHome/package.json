@@ -33,9 +33,12 @@
     "@capacitor/status-bar": "8.0.4",
     "@ionic/angular": "^9.0.0",
     "@supabase/supabase-js": "^2.118.0",
+    "exceljs": "^4.4.0",
     "ionicons": "^8.1.0",
+    "jspdf": "^4.2.1",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@angular/build": "22.2.4",

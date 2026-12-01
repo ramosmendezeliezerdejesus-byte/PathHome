@@ -109,7 +109,9 @@ export class RegistroVerificacionComponent {
 
           this.usuarioId = currentUser.id;
         } else {
-          this.submissionToken = crypto.randomUUID();
+          const tokenStorageKey = this.submissionTokenStorageKey();
+          this.submissionToken = this.submissionToken ?? this.readSavedSubmissionToken(tokenStorageKey) ?? crypto.randomUUID();
+          this.saveSubmissionToken(tokenStorageKey, this.submissionToken);
           const { data, error } = await this.supabase.client.auth.signUp({
             email: this.correo.trim(),
             password: this.contrasena,
@@ -126,6 +128,28 @@ export class RegistroVerificacionComponent {
           });
 
           if (error) throw error;
+
+          // Supabase can return an obfuscated user on duplicate signups when
+          // email confirmation is enabled. That ID is not a real Auth user,
+          // so submit-verification would reject it with userFound: false.
+          if (Array.isArray(data.user?.identities) && data.user.identities.length === 0) {
+            try { localStorage.removeItem(tokenStorageKey); }
+            catch { /* The duplicate-signup message is still useful without storage. */ }
+            this.submissionToken = null;
+            throw new Error('Este correo ya está registrado. Inicia sesión con esa cuenta o usa otro correo para enviar la solicitud.');
+          }
+
+          const savedAccountType = data.user?.user_metadata?.['account_type'];
+          if (typeof savedAccountType === 'string' && savedAccountType !== this.tipo) {
+            throw new Error('Este correo ya está asociado a otro tipo de cuenta. Inicia sesión con la cuenta existente o usa otro correo.');
+          }
+          const savedToken = data.user?.user_metadata?.['verification_submission_token'];
+          if (typeof savedToken === 'string' && savedToken) {
+            this.submissionToken = savedToken;
+            this.saveSubmissionToken(tokenStorageKey, savedToken);
+          } else if (!data.session) {
+            throw new Error('Esta cuenta ya estaba registrada y no se pudo recuperar la solicitud. Inicia sesión con esa cuenta para continuar.');
+          }
 
           if (!data.session || !data.user) {
             if (!data.user || !this.submissionToken) {
@@ -152,6 +176,7 @@ export class RegistroVerificacionComponent {
         formData.set('file', this.archivo!);
         const { error } = await this.supabase.client.functions.invoke('submit-verification', { body: formData });
         if (error) throw error;
+        this.removeSavedSubmissionToken();
         this.aviso = 'Enviamos la confirmación del correo y tu documento al administrador. La revisión puede avanzar mientras confirmas tu correo; para acceder necesitarás tener ambas cosas aprobadas.';
         this.submissionToken = null;
       } else {
@@ -173,18 +198,42 @@ export class RegistroVerificacionComponent {
     }
   }
 
+  private submissionTokenStorageKey(): string {
+    return `pathhome:verification-submission:${this.tipo}:${this.correo.trim().toLowerCase()}`;
+  }
+
+  private readSavedSubmissionToken(key: string): string | null {
+    try { return localStorage.getItem(key); }
+    catch { return null; }
+  }
+
+  private saveSubmissionToken(key: string, token: string): void {
+    try { localStorage.setItem(key, token); }
+    catch { /* La instancia del formulario conserva el token durante esta sesión. */ }
+  }
+
+  private removeSavedSubmissionToken(): void {
+    try { localStorage.removeItem(this.submissionTokenStorageKey()); }
+    catch { /* No es necesario bloquear el registro si el almacenamiento local no está disponible. */ }
+  }
+
   private async mensajeErrorSolicitud(error: unknown): Promise<string> {
     if (error && typeof error === 'object' && 'context' in error) {
       const context = error.context;
       if (context instanceof Response) {
         try {
-          const body = await context.clone().json() as { error?: unknown };
+          const body = await context.clone().json() as { error?: unknown; message?: unknown };
           if (typeof body.error === 'string') return body.error;
+          if (typeof body.message === 'string') return body.message;
         } catch {
           // Use the original client message if the response is not JSON.
         }
       }
     }
-    return error instanceof Error ? error.message : 'No se pudo enviar la solicitud.';
+    if (error instanceof Error) return error.message;
+    if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
+      return error.message;
+    }
+    return 'No se pudo enviar la solicitud. Inténtalo de nuevo y, si persiste, comparte este aviso con soporte.';
   }
 }

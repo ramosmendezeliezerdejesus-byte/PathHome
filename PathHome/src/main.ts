@@ -1,3 +1,5 @@
+// Provide the JIT compiler for lazily loaded components that are not AOT linked.
+import '@angular/compiler';
 import { bootstrapApplication } from '@angular/platform-browser';
 import {
   RouteReuseStrategy,

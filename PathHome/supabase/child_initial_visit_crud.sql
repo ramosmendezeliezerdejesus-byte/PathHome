@@ -8,7 +8,7 @@ begin
   if not public.is_pathhome_institution() then raise exception 'Solo una institución validada puede editar esta cita.' using errcode='42501'; end if;
   select * into c from public.child_interest_cases where id=target_case_id for update;
   if not found or c.institution_id<>auth.uid() or c.status<>'cita_inicial_programada' then raise exception 'La cita ya no se puede editar.' using errcode='42501'; end if;
-  if target_date < current_date then raise exception 'Selecciona una fecha de hoy o futura.' using errcode='22007'; end if;
+  if target_date + target_time <= (now() at time zone 'America/Santo_Domingo') then raise exception 'La hora seleccionada ya pasó. Elige una hora futura.' using errcode='22007'; end if;
   select * into a from public.family_appointments where child_interest_case_id=c.id and appointment_type='visita_inicial' for update;
   if not found or a.attended_at is not null then raise exception 'La cita ya fue atendida o no está disponible.' using errcode='42501'; end if;
   perform set_config('pathhome.child_case_write','on',true);

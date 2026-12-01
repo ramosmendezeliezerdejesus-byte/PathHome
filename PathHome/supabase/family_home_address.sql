@@ -33,7 +33,7 @@ begin
   if not ((appointment_kind='visita_inicial' and c.institution_id=auth.uid() and public.is_pathhome_institution() and c.status in ('interes_recibido','cita_inicial_programada'))
     or (appointment_kind='visita_hogar' and c.psychologist_id=auth.uid() and public.is_pathhome_psychologist() and c.status='visita_hogar_disponible')
     or (appointment_kind='entrega' and c.institution_id=auth.uid() and public.is_pathhome_institution() and c.status='entrega_disponible')) then raise exception 'No tienes permiso para agendar esta cita en la etapa actual.' using errcode='42501'; end if;
-  if target_date < current_date then raise exception 'Selecciona una fecha futura.'; end if;
+  if target_date + target_time <= (now() at time zone 'America/Santo_Domingo') then raise exception 'La hora seleccionada ya pasó. Elige una hora futura.' using errcode='22007'; end if;
   if appointment_kind='visita_hogar' then
     select nullif(trim(p.home_address), '') into family_home_address from public.profiles p where p.id=c.family_id;
     if family_home_address is null then raise exception 'La familia debe registrar la dirección de su hogar antes de agendar la visita.' using errcode='23514'; end if;

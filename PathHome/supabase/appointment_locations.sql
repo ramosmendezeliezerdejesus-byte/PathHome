@@ -66,17 +66,24 @@ revoke all on function public.psychologist_list_family_appointments() from publi
 grant execute on function public.psychologist_list_family_appointments() to authenticated;
 
 drop function if exists public.child_case_schedule_appointment(uuid,text,date,time,text);
+drop function if exists public.child_case_schedule_appointment(uuid,text,date,time,text,text);
 create function public.child_case_schedule_appointment(target_case_id uuid, appointment_kind text, target_date date, target_time time, appointment_note text, target_location text)
 returns uuid language plpgsql security definer set search_path = '' as $$
-declare c public.child_interest_cases%rowtype; result_id uuid; expected_status text;
+declare c public.child_interest_cases%rowtype; result_id uuid; expected_status text; family_home_address text;
 begin
   select * into c from public.child_interest_cases where id=target_case_id for update;
   if not found then raise exception 'Caso no encontrado.'; end if;
   if not ((appointment_kind='visita_inicial' and c.institution_id=auth.uid() and public.is_pathhome_institution() and c.status in ('interes_recibido','cita_inicial_programada'))
     or (appointment_kind='visita_hogar' and c.psychologist_id=auth.uid() and public.is_pathhome_psychologist() and c.status='visita_hogar_disponible')
     or (appointment_kind='entrega' and c.institution_id=auth.uid() and public.is_pathhome_institution() and c.status='entrega_disponible')) then raise exception 'No tienes permiso para agendar esta cita en la etapa actual.' using errcode='42501'; end if;
-  if target_date < current_date then raise exception 'Selecciona una fecha futura.'; end if;
-  if nullif(trim(target_location),'') is null then raise exception 'Escribe la dirección de la cita.'; end if;
+  if target_date + target_time <= (now() at time zone 'America/Santo_Domingo') then raise exception 'La hora seleccionada ya pasó. Elige una hora futura.' using errcode='22007'; end if;
+  if appointment_kind='visita_hogar' then
+    select nullif(trim(p.home_address), '') into family_home_address from public.profiles p where p.id=c.family_id;
+    if family_home_address is null then raise exception 'La familia debe registrar la dirección de su hogar antes de agendar la visita.' using errcode='23514'; end if;
+    target_location := family_home_address;
+  elsif nullif(trim(target_location),'') is null then
+    raise exception 'Escribe la dirección de la cita.';
+  end if;
   insert into public.family_appointments(family_id,psychologist_id,institution_id,organizer_id,child_interest_case_id,appointment_type,title,appointment_date,appointment_time,appointment_location,note)
   values(c.family_id,c.psychologist_id,c.institution_id,auth.uid(),c.id,appointment_kind,
     case appointment_kind when 'visita_inicial' then 'Visita inicial en la institución' when 'visita_hogar' then 'Visita al hogar' else 'Coordinación de entrega' end,
@@ -93,6 +100,7 @@ revoke all on function public.child_case_schedule_appointment(uuid,text,date,tim
 grant execute on function public.child_case_schedule_appointment(uuid,text,date,time,text,text) to authenticated;
 
 drop function if exists public.institution_update_initial_visit(uuid,date,time,text);
+drop function if exists public.institution_update_initial_visit(uuid,date,time,text,text);
 create function public.institution_update_initial_visit(target_case_id uuid, target_date date, target_time time, target_note text, target_location text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare c public.child_interest_cases%rowtype; a public.family_appointments%rowtype;
@@ -100,7 +108,7 @@ begin
   if not public.is_pathhome_institution() then raise exception 'Solo una institución validada puede editar esta cita.' using errcode='42501'; end if;
   select * into c from public.child_interest_cases where id=target_case_id for update;
   if not found or c.institution_id<>auth.uid() or c.status<>'cita_inicial_programada' then raise exception 'La cita ya no se puede editar.' using errcode='42501'; end if;
-  if target_date < current_date then raise exception 'Selecciona una fecha de hoy o futura.' using errcode='22007'; end if;
+  if target_date + target_time <= (now() at time zone 'America/Santo_Domingo') then raise exception 'La hora seleccionada ya pasó. Elige una hora futura.' using errcode='22007'; end if;
   if nullif(trim(target_location),'') is null then raise exception 'Escribe la dirección de la cita.'; end if;
   select * into a from public.family_appointments where child_interest_case_id=c.id and appointment_type='visita_inicial' for update;
   if not found or a.attended_at is not null then raise exception 'La cita ya fue atendida o no está disponible.' using errcode='42501'; end if;

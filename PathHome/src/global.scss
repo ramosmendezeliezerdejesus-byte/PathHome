@@ -884,3 +884,28 @@ ion-content.institution-content {
     .institution-mobile-nav button ion-icon { font-size:17px; }
   }
 }
+/* Resumen legible del formulario familiar en expedientes de institución y psicología. */
+.family-application-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.family-application-grid article { min-width:0; padding:13px 15px; border:1px solid #eeeaf5; border-radius:14px; background:#fcfbff; }
+.family-application-grid article strong { color:#4c527f; font-size:13px; }
+.family-application-grid article p { margin:6px 0 0; color:#747b9c; font-size:13px; line-height:1.5; overflow-wrap:anywhere; white-space:pre-wrap; }
+@media(max-width:640px) { .family-application-grid { grid-template-columns:minmax(0,1fr); } }
+.activity-list { display:grid; gap:10px; }
+.activity-row { display:flex; align-items:center; gap:14px; min-width:0; padding:16px 18px; border:1px solid #efedf4; border-radius:16px; background:#fff; }
+.activity-mark { display:grid; flex:none; width:42px; height:42px; place-items:center; border-radius:14px; background:#f0eafa; color:#7357dc; font-size:20px; }
+.activity-copy { display:grid; flex:1; gap:4px; min-width:0; color:#50577f; }
+.activity-copy strong { font-size:14px; }
+.activity-copy span,.activity-copy small,.activity-row time { color:#898da8; font-size:12px; }
+.activity-copy small { overflow-wrap:anywhere; }
+.activity-row time { flex:none; text-align:right; }
+.activity-heading-icon { background:#f0eafa; color:#7357dc; }
+@media(max-width:760px) { .admin-shell .sidebar nav { grid-template-columns:repeat(7,minmax(0,1fr)); } }
+.report-export-panel { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; margin:18px 0 24px; padding:22px; border:1px solid #eee8f7; border-radius:20px; background:linear-gradient(115deg,#fff 65%,#fbf7ff); box-shadow:0 8px 22px #51466c0b; }
+.report-export-panel h2 { margin:0 0 5px; color:#4d557f; font-size:18px; }
+.report-export-panel p { margin:0; color:#858aa6; font-size:13px; }
+.report-export-actions { display:flex; flex-wrap:wrap; gap:10px; }
+.report-export-actions button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 16px; border:0; border-radius:13px; background:#7357dc; color:#fff; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+.report-export-actions button+button { background:#e9e3fb; color:#5c48ae; }
+.report-export-actions button:disabled { opacity:.6; cursor:wait; }
+@media(max-width:640px) { .report-export-panel { align-items:flex-start; padding:16px; } .report-export-actions { width:100%; } .report-export-actions button { flex:1; min-width:140px; } }
+@media(max-width:640px) { .activity-row { align-items:flex-start; gap:10px; padding:13px; } .activity-mark { width:34px; height:34px; } .activity-row time { max-width:95px; font-size:10px; } }

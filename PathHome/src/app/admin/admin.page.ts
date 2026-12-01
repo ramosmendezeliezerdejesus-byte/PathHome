@@ -1,26 +1,30 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { Router } from '@angular/router';
 import { IonContent, IonIcon } from '@ionic/angular';
+import { DatePipe } from '@angular/common';
 import { addIcons } from 'ionicons';
+import { ReportExportService, ReportSection } from '../core/reports/report-export.service';
 import {
   barChartOutline, businessOutline, calendarOutline, checkmarkCircleOutline,
   closeCircleOutline, documentTextOutline, folderOpenOutline, homeOutline,
   logOutOutline, peopleOutline, personCircleOutline, personOutline, refreshOutline,
   shieldCheckmarkOutline, timeOutline, menuOutline, closeOutline,
+  addCircleOutline, createOutline, trashOutline,
 } from 'ionicons/icons';
 import {
   AdminUser,
   AdminVerificationRequest,
+  AdminActivity,
   FamilyCase,
   SupabaseService,
 } from '../core/supabase/supabase.service';
 
-type AdminSection = 'solicitudes' | 'usuarios' | 'expedientes' | 'citas' | 'reportes' | 'perfil';
+type AdminSection = 'solicitudes' | 'usuarios' | 'expedientes' | 'citas' | 'reportes' | 'actividad' | 'perfil';
 
 @Component({
   selector: 'app-admin',
   standalone: true,
-  imports: [IonContent, IonIcon],
+  imports: [IonContent, IonIcon, DatePipe],
   templateUrl: './admin.page.html',
   styleUrls: [
     './admin.page.scss',
@@ -55,6 +59,10 @@ export class AdminPage {
   familyCases: FamilyCase[] = [];
   selectedFamily: FamilyCase | null = null;
   familyDocumentUrl = '';
+  activities: AdminActivity[] = [];
+  operationalReport: ReportSection[] = [];
+  reportBusy = false;
+  reportError = '';
 
   readonly navigation: { id: AdminSection; label: string; icon: string }[] = [
     { id: 'solicitudes', label: 'Solicitudes', icon: 'home-outline' },
@@ -62,6 +70,7 @@ export class AdminPage {
     { id: 'expedientes', label: 'Expedientes', icon: 'folder-open-outline' },
     { id: 'citas', label: 'Citas', icon: 'calendar-outline' },
     { id: 'reportes', label: 'Reportes', icon: 'bar-chart-outline' },
+    { id: 'actividad', label: 'Registro de actividades', icon: 'time-outline' },
     { id: 'perfil', label: 'Perfil', icon: 'person-circle-outline' },
   ];
 
@@ -69,12 +78,14 @@ export class AdminPage {
     private readonly supabase: SupabaseService,
     private readonly router: Router,
     private readonly changeDetector: ChangeDetectorRef,
+    private readonly reportExport: ReportExportService,
   ) {
     addIcons({
       barChartOutline, businessOutline, calendarOutline, checkmarkCircleOutline,
       closeCircleOutline, documentTextOutline, folderOpenOutline, homeOutline,
       logOutOutline, peopleOutline, personCircleOutline, personOutline, refreshOutline,
       shieldCheckmarkOutline, timeOutline, menuOutline, closeOutline,
+      addCircleOutline, createOutline, trashOutline,
     });
     void this.loadData();
   }
@@ -165,6 +176,38 @@ export class AdminPage {
     this.mobileMenuOpen = false;
     this.notice = '';
     if (section === 'expedientes') void this.loadFamilyCases();
+    if (section === 'actividad') void this.loadActivities();
+  }
+
+  async loadActivities(): Promise<void> {
+    this.loading = true;
+    this.error = '';
+    this.changeDetector.markForCheck();
+    try { this.activities = await this.supabase.listAdminActivities(); }
+    catch (error) { this.error = error instanceof Error ? error.message : 'No se pudo cargar el registro de actividades.'; }
+    finally { this.loading = false; this.changeDetector.markForCheck(); }
+  }
+
+  async downloadOperationalReport(format: 'pdf' | 'excel'): Promise<void> {
+    this.reportBusy = true; this.reportError = ''; this.changeDetector.markForCheck();
+    try {
+      const data = await this.supabase.getAdminOperationalReport();
+      const titles: Record<string, string> = { solicitudes: 'Solicitudes', documentos: 'Documentos', citas: 'Citas', procesos: 'Procesos', ninos: 'Niños publicados', entregados: 'Niños entregados a familias' };
+      this.operationalReport = Object.entries(titles).map(([key, name]) => ({ name, rows: data[key] ?? [] }));
+      if (format === 'pdf') await this.reportExport.exportPdf('Reporte operativo', 'Solicitudes, documentos, citas y procesos institucionales', this.operationalReport);
+      else await this.reportExport.exportExcel('Reporte operativo', 'Solicitudes, documentos, citas y procesos institucionales', this.operationalReport);
+    } catch (error) { this.reportError = error instanceof Error ? error.message : 'No se pudo generar el reporte. Revisa la migración de reportes en Supabase.'; }
+    finally { this.reportBusy = false; this.changeDetector.markForCheck(); }
+  }
+
+  activityLabel(activity: AdminActivity): string {
+    const labels: Record<string, string> = { INSERT: 'Creó', UPDATE: 'Actualizó', DELETE: 'Eliminó' };
+    const entities: Record<string, string> = { verification_requests: 'una solicitud de verificación', profiles: 'un perfil', family_cases: 'un expediente familiar', family_documents: 'un documento familiar', family_applications: 'un formulario de solicitud', family_appointments: 'una cita', family_psych_reports: 'un informe psicológico', institution_children: 'un perfil de niño', child_interest_cases: 'un caso de interés familiar', child_case_reports: 'un informe de caso' };
+    return `${labels[activity.action] ?? activity.action} ${entities[activity.entity] ?? activity.entity}`;
+  }
+
+  activityDetails(activity: AdminActivity): string {
+    return Object.entries(activity.details ?? {}).filter(([key, value]) => value !== null && !['id', 'family_id', 'user_id'].includes(key)).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`).join(' · ');
   }
 
   toggleMobileMenu(): void {

@@ -40,7 +40,7 @@
           <button type="button" class="quick cases" (click)="selectSection('expedientes')"><span><ion-icon name="folder-open-outline"></ion-icon></span>Expedientes</button>
           <button type="button" class="quick appointments" (click)="selectSection('citas')"><span><ion-icon name="calendar-outline"></ion-icon></span>Citas</button>
           <button type="button" class="quick children" (click)="selectSection('expedientes')"><span><ion-icon name="person-outline"></ion-icon></span>Información familiar</button>
-          <button type="button" class="quick notices" (click)="selectSection('reportes')"><span><ion-icon name="document-text-outline"></ion-icon></span>Actividad</button>
+          <button type="button" class="quick notices" (click)="selectSection('actividad')"><span><ion-icon name="time-outline"></ion-icon></span>Registro de actividades</button>
           <button type="button" class="quick reports" (click)="selectSection('reportes')"><span><ion-icon name="bar-chart-outline"></ion-icon></span>Reportes</button>
         </section>
 
@@ -168,15 +168,15 @@
       } @else if (activeSection === 'citas') {
         <header class="page-heading"><span class="heading-icon appointments-heading-icon"><ion-icon name="calendar-outline"></ion-icon></span><div><p class="page-eyebrow">AGENDA</p><h1>Citas</h1><p>Las citas familiares se gestionan desde el expediente aprobado</p></div></header>
         <div class="admin-empty-card"><span class="empty-card-icon"><ion-icon name="calendar-outline"></ion-icon></span><h2>Aún no hay citas para mostrar</h2><p>Las citas agendadas por el psicólogo se reflejarán aquí cuando estén disponibles.</p></div>
+      } @else if (activeSection === 'actividad') {
+        <header class="page-heading"><span class="heading-icon activity-heading-icon"><ion-icon name="time-outline" aria-hidden="true"></ion-icon></span><div><p class="page-eyebrow">AUDITORÍA · ADMINISTRACIÓN</p><h1>Registro de actividades</h1><p>Historial de cambios importantes y de la cuenta responsable.</p></div><button type="button" class="refresh" [disabled]="loading" (click)="loadActivities()"><ion-icon name="refresh-outline"></ion-icon>{{ loading ? 'Actualizando…' : 'Actualizar' }}</button></header>
+        @if (error) { <p class="error" role="alert">{{ error }}</p> }
+        @if (loading) { <div class="empty-state"><ion-icon name="time-outline"></ion-icon><strong>Cargando registro…</strong></div> }
+        @else if (!activities.length) { <div class="empty-state"><span class="empty-card-icon"><ion-icon name="document-text-outline"></ion-icon></span><strong>Aún no hay actividades registradas</strong><span>Los cambios importantes aparecerán aquí con la persona que los realizó.</span></div> }
+        @else { <section class="activity-list" aria-label="Actividades registradas">@for (activity of activities; track activity.id) { <article class="activity-row"><span class="activity-mark"><ion-icon [name]="activity.action === 'DELETE' ? 'trash-outline' : activity.action === 'INSERT' ? 'add-circle-outline' : 'create-outline'"></ion-icon></span><div class="activity-copy"><strong>{{ activityLabel(activity) }}</strong><span>{{ activity.actor_name }}@if (activity.actor_email) { · {{ activity.actor_email }} }</span>@if (activityDetails(activity)) { <small>{{ activityDetails(activity) }}</small> }</div><time [attr.datetime]="activity.created_at">{{ formatDate(activity.created_at) }} · {{ activity.created_at | date:'shortTime' }}</time></article> }</section> }
       } @else if (activeSection === 'reportes') {
-        <header class="page-heading"><span class="heading-icon reports-heading-icon"><ion-icon name="bar-chart-outline"></ion-icon></span><div><p class="page-eyebrow">RESUMEN</p><h1>Reportes</h1><p>Resumen de la información disponible</p></div></header>
-        <p class="demo-label">Estadísticas de demostración · sin datos reales</p>
-        <section class="v7-report-grid" aria-label="Resumen del proceso">
-          <article><ion-icon name="time-outline"></ion-icon><strong>2</strong><span>Solicitudes en proceso</span></article><article><ion-icon name="document-text-outline"></ion-icon><strong>1</strong><span>Documentos pendientes</span></article>
-          <article><ion-icon name="checkmark-circle-outline"></ion-icon><strong>1 / 2</strong><span>Evaluaciones realizadas / pendientes</span></article><article><ion-icon name="calendar-outline"></ion-icon><strong>1</strong><span>Citas programadas</span></article>
-          <article><ion-icon name="people-outline"></ion-icon><strong>1</strong><span>Familias evaluadas y aptas</span></article><article><ion-icon name="folder-open-outline"></ion-icon><strong>0</strong><span>Procesos completados</span></article>
-        </section>
-        <section class="v7-stage-report"><h2>Solicitudes por etapa</h2><div><span>Documentación</span><i><b style="width:80%"></b></i><strong>2</strong></div><div><span>Entrevista inicial</span><i><b style="width:45%"></b></i><strong>1</strong></div><div><span>Evaluación psicológica</span><i><b style="width:45%"></b></i><strong>1</strong></div><div><span>Estudio social</span><i><b style="width:20%"></b></i><strong>0</strong></div></section>
+        <header class="page-heading"><span class="heading-icon reports-heading-icon"><ion-icon name="bar-chart-outline" aria-hidden="true"></ion-icon></span><div><p class="page-eyebrow">DATOS DEL SISTEMA</p><h1>Reportes</h1><p>Solicitudes, documentos, citas, procesos, niños publicados y entregas a familias.</p></div></header>
+        <section class="report-export-panel"><div><h2>Reporte operativo</h2><p>Incluye los registros reales guardados en PathHome.</p></div><div class="report-export-actions"><button type="button" [disabled]="reportBusy" (click)="downloadOperationalReport('pdf')"><ion-icon name="document-text-outline"></ion-icon>{{ reportBusy ? 'Preparando…' : 'Descargar PDF' }}</button><button type="button" [disabled]="reportBusy" (click)="downloadOperationalReport('excel')"><ion-icon name="document-text-outline"></ion-icon>{{ reportBusy ? 'Preparando…' : 'Descargar Excel' }}</button></div>@if (reportError) { <p class="error" role="alert">{{ reportError }}</p> }</section>
       }
     </main>
   </div>
