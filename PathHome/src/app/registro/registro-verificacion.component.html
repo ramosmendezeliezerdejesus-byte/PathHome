@@ -20,9 +20,9 @@
   } @else {
     <label class="field"><span>Código de exequátur (opcional)</span><input name="codigoExequatur" [(ngModel)]="codigo" /></label>
   }
-  <label class="field"><span>Contraseña</span><input name="contrasena" [(ngModel)]="contrasena" type="password" autocomplete="new-password" placeholder="8+ caracteres, mayúscula y número" [class.invalid]="validado && !contrasenaValida(contrasena)" />
+  <div class="field"><label for="verification-password">Contraseña</label><div class="password-input"><input id="verification-password" name="contrasena" [(ngModel)]="contrasena" [type]="mostrarContrasena ? 'text' : 'password'" autocomplete="new-password" placeholder="8+ caracteres, mayúscula y número" [class.invalid]="validado && !contrasenaValida(contrasena)" /><button class="password-toggle" type="button" (click)="mostrarContrasena = !mostrarContrasena" [attr.aria-pressed]="mostrarContrasena" [attr.aria-label]="mostrarContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña'"><svg viewBox="0 0 24 24" aria-hidden="true">@if (mostrarContrasena) { <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A11.5 11.5 0 0 1 12 5c5 0 8.5 4.8 9.5 7-.4.9-1.2 2-2.4 3M6.2 6.2C3.8 7.7 2.5 10.2 2 12c1 2.2 4.5 7 10 7 1.1 0 2.1-.2 3-.5"/> } @else { <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/> }</svg></button></div>
     @if (validado && !contrasenaValida(contrasena)) { <small>Usa al menos 8 caracteres, una mayúscula y un número.</small> }
-  </label>
+  </div>
   <div class="field photo-field">
     <span>Foto de verificación</span>
     <input class="file-input" id="verification-photo" type="file" accept="image/*" (change)="seleccionarFoto($event)" />

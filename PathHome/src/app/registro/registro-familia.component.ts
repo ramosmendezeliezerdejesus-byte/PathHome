@@ -14,6 +14,8 @@ export class RegistroFamiliaComponent {
   @Output() completado = new EventEmitter<string>();
   enviado = false;
   procesando = false;
+  mostrarContrasena = false;
+  mostrarConfirmacion = false;
   aviso = '';
   familia = {
     nombre: '',

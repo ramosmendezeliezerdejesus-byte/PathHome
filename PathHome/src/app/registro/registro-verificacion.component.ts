@@ -20,6 +20,7 @@ export class RegistroVerificacionComponent {
   cedula = '';
   codigo = '';
   contrasena = '';
+  mostrarContrasena = false;
   nombreFoto = '';
   fotoDemo = false;
   archivo: File | null = null;
