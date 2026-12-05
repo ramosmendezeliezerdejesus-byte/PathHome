@@ -71,7 +71,7 @@ Las versiones siguientes son las versiones resueltas en `PathHome/package-lock.j
 - Node.js compatible con Angular CLI y Angular Build del proyecto: `^22.22.3`, `^24.15.0` o `>=26.0.0`.
 - npm compatible con la versión de Node.js. El repositorio no fija una versión de npm.
 - Un proyecto Supabase para probar las funciones conectadas.
-- Para compilar o ejecutar una aplicación nativa, los SDK y las herramientas correspondientes de Android o iOS. Hay configuración de Capacitor, pero no se encontraron carpetas nativas `android/` ni `ios/`.
+- Para compilar o ejecutar una aplicación nativa, los SDK y las herramientas correspondientes de Android.
 
 ## Clonar el repositorio
 
@@ -171,12 +171,6 @@ PathHome/
     *.sql             Scripts complementarios
     functions/        Edge Functions
 ```
-
-## Base de datos y diagrama
-
-`PathHome/supabase/schema.sql` es el esquema inicial. Crea `profiles` y `verification_requests`, funciones y triggers para crear y actualizar perfiles, políticas RLS para esos objetos y políticas para documentos de verificación. **No contiene registros reales ni es un respaldo integral de los datos.** Los demás scripts SQL añaden partes de los flujos familiar, institucional, psicológico, de notificaciones, perfiles infantiles y administración.
-
-No se encontró un diagrama entidad-relación en el repositorio. Su incorporación queda pendiente; un diagrama inferido del SQL no debe tratarse como diagrama oficial aprobado.
 
 ## Consideraciones
 
