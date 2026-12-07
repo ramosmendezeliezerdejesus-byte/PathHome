@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, EventEmitter, Input, Output } from '@angu
 import { FormsModule } from '@angular/forms';
 import { AccountType } from './registro-tipos.component';
 import { SupabaseService } from '../core/supabase/supabase.service';
+import { Capacitor } from '@capacitor/core';
 
 @Component({
   selector: 'app-registro-verificacion',
@@ -124,7 +125,9 @@ export class RegistroVerificacionComponent {
                 phone: '',
                 verification_submission_token: this.submissionToken,
               },
-              emailRedirectTo: `${window.location.origin}/login`,
+              emailRedirectTo: Capacitor.isNativePlatform()
+                ? 'com.pathhome.app://login-callback'
+                : `${window.location.origin}/login`,
             },
           });
 

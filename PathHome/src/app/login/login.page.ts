@@ -3,6 +3,8 @@ import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { IonButton, IonContent, IonIcon, IonInput } from '@ionic/angular';
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
 import { addIcons } from 'ionicons';
 import { RecuperarContrasenaComponent } from './recuperar-contrasena.component';
 import { SupabaseService } from '../core/supabase/supabase.service';
@@ -117,12 +119,17 @@ export class LoginPage {
     this.aviso.set('');
 
     try {
-      const { error } = await this.supabase.client.auth.signInWithOAuth({
+      const nativeApp = Capacitor.isNativePlatform();
+      const { data, error } = await this.supabase.client.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: `${window.location.origin}/dashboard` },
+        options: {
+          redirectTo: nativeApp ? 'com.pathhome.app://login-callback' : `${window.location.origin}/dashboard`,
+          skipBrowserRedirect: nativeApp,
+        },
       });
 
       if (error) throw error;
+      if (nativeApp && data.url) await Browser.open({ url: data.url });
     } catch (error) {
       this.googleProcesando = false;
       this.aviso.set(this.mensajeErrorGoogle(error));

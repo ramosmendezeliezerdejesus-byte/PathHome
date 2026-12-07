@@ -53,7 +53,7 @@
   .mobile-topbar .brand{display:flex;align-items:center;gap:10px;margin:0;color:var(--admin-ink);font-size:23px;font-weight:850;letter-spacing:-.05em;text-decoration:none}
   .mobile-topbar .brand-logo{width:40px;height:40px}
   .menu-toggle{display:grid;width:42px;height:42px;place-items:center;border:1px solid #eeedf4;border-radius:13px;background:#fff;color:var(--admin-ink);font-size:25px;cursor:pointer}
-  .sidebar{position:fixed;top:0;right:auto;bottom:0;left:0;z-index:41;display:flex;width:min(270px,84vw);height:100dvh;padding:26px 17px max(18px,env(safe-area-inset-bottom));border:0;border-right:1px solid #eeedf4;border-radius:0 18px 18px 0;box-shadow:12px 0 34px #39334c20;transform:translateX(-110%);transition:transform .22s ease;overflow-y:auto}
+  .sidebar{position:fixed;top:0;right:auto;bottom:0;left:0;z-index:41;display:flex;width:min(270px,84vw);height:100dvh;padding:calc(26px + env(safe-area-inset-top,0px)) 17px max(18px,env(safe-area-inset-bottom));border:0;border-right:1px solid #eeedf4;border-radius:0 18px 18px 0;box-shadow:12px 0 34px #39334c20;transform:translateX(-110%);transition:transform .22s ease;overflow-y:auto}
   .sidebar.mobile-open{transform:translateX(0)}
   .sidebar .brand{display:flex;align-items:center;gap:11px;margin:0 8px 34px;color:var(--admin-ink);font-size:25px;font-weight:850;letter-spacing:-.05em;text-decoration:none}
   .sidebar nav{display:grid;height:auto;grid-template-columns:minmax(0,1fr);gap:7px;overflow:visible}

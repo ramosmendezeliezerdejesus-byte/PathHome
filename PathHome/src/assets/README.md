@@ -71,7 +71,7 @@ Las versiones siguientes son las versiones resueltas en `PathHome/package-lock.j
 - Node.js compatible con Angular CLI y Angular Build del proyecto: `^22.22.3`, `^24.15.0` o `>=26.0.0`.
 - npm compatible con la versión de Node.js. El repositorio no fija una versión de npm.
 - Un proyecto Supabase para probar las funciones conectadas.
-- Para compilar o ejecutar una aplicación nativa, los SDK y las herramientas correspondientes de Android o iOS. Hay configuración de Capacitor, pero no se encontraron carpetas nativas `android/` ni `ios/`.
+- Para generar la APK Android: JDK 21 y Android SDK Platform 36. `scripts/android-apk.ps1` detecta las instalaciones locales de Windows y genera una APK de depuración.
 
 ## Clonar el repositorio
 
@@ -184,7 +184,9 @@ No se encontró un diagrama entidad-relación en el repositorio. Su incorporaci�
 - Las políticas RLS, restricciones y funciones de Supabase forman parte de la protección de datos; ocultar una pantalla en Angular no basta para controlar el acceso.
 - El formulario digital todavía no guarda borradores permanentemente ni envía una solicitud real.
 - Algunos módulos muestran datos demostrativos, que no representan expedientes o perfiles reales.
-- La configuración de Capacitor está presente, pero no se incluyen los proyectos nativos Android o iOS; por tanto, este repositorio no contiene una aplicación nativa lista para instalar.
+- El proyecto Android de Capacitor está incluido. Desde la carpeta de la aplicación, `npm run android:apk` crea `android/app/build/outputs/apk/debug/app-debug.apk`; es una compilación de depuración, no una versión firmada para publicar en Play Store.
+- En Supabase > Authentication > URL Configuration, agrega `com.pathhome.app://login-callback` a Redirect URLs para habilitar el regreso a la app desde Google y los enlaces de confirmación de correo.
+- No se incluye un proyecto nativo de iOS.
 - La configuración de Supabase necesaria para el proyecto y el diagrama entidad-relación deben ser proporcionados o aprobados por el equipo.
 
 ## Documentación general

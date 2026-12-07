@@ -7,6 +7,9 @@
     "ng": "ng",
     "start": "ng serve --port 59525",
     "build": "ng build",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "android:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/android-apk.ps1",
     "watch": "ng build --watch --configuration development",
     "lint": "npm run eslint && npm run typecheck:e2e && npm run prettier -- --check",
     "lint:fix": "npm run eslint -- --fix && npm run prettier -- --write",
@@ -26,7 +29,9 @@
     "@angular/forms": "22.2.3",
     "@angular/platform-browser": "22.2.3",
     "@angular/router": "22.2.3",
+    "@capacitor/android": "^8.6.0",
     "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "^8.0.2",
     "@capacitor/core": "8.6.0",
     "@capacitor/haptics": "8.0.2",
     "@capacitor/keyboard": "8.0.6",
@@ -37,8 +42,7 @@
     "ionicons": "^8.1.0",
     "jspdf": "^4.2.1",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0",
-    "xlsx": "^0.18.5"
+    "tslib": "^2.3.0"
   },
   "devDependencies": {
     "@angular/build": "22.2.4",

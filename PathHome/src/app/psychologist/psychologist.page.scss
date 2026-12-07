@@ -78,3 +78,10 @@
   .psych-family-document-copy small{white-space:normal;overflow-wrap:anywhere}
   .psych-family-open-document{max-width:100%;white-space:normal}
 }
+
+.psych-content{--padding-top:0px}
+@media(max-width:760px){
+  .psych-shell{grid-template-rows:calc(64px + env(safe-area-inset-top,0px)) minmax(0,1fr)}
+  .mobile-topbar{min-height:calc(64px + env(safe-area-inset-top,0px));padding:calc(7px + env(safe-area-inset-top,0px)) 16px 7px}
+  .psych-shell .side-nav{padding-top:calc(26px + env(safe-area-inset-top,0px))}
+}

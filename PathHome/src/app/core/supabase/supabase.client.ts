@@ -13,6 +13,8 @@ export function getSupabaseClient(): SupabaseClient | null {
     return null;
   }
 
-  client ??= createClient(environment.supabaseUrl, environment.supabasePublishableKey);
+  client ??= createClient(environment.supabaseUrl, environment.supabasePublishableKey, {
+    auth: { flowType: 'pkce' },
+  });
   return client;
 }

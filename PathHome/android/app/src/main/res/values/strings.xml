@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PathHome</string>
+    <string name="title_activity_main">PathHome</string>
+    <string name="package_name">com.pathhome.app</string>
+    <string name="custom_url_scheme">com.pathhome.app</string>
+</resources>
